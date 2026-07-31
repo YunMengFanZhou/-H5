@@ -4502,6 +4502,10 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: 48a47f47933bc0e4dbe4078205c36e71, type: 2}
+    - target: {fileID: -6427938836572424450, guid: 2dcbb2c343fedec4692cc373b765eace, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 7.64
+      objectReference: {fileID: 0}
     - target: {fileID: -6330141567032802132, guid: 2dcbb2c343fedec4692cc373b765eace, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
@@ -7803,6 +7807,58 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 708217741}
   m_CullTransparentMesh: 1
+--- !u!1 &715455863
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 715455865}
+  - component: {fileID: 715455864}
+  m_Layer: 0
+  m_Name: SceneStateRestorer
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &715455864
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 715455863}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 77a518a6f6136ca4790afc1e93d5a5e6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  recordOnAwake: 1
+  includeInactiveObjects: 1
+  onBeforeRestore:
+    m_PersistentCalls:
+      m_Calls: []
+  onAfterRestore:
+    m_PersistentCalls:
+      m_Calls: []
+--- !u!4 &715455865
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 715455863}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -50.462387, y: -34.335796, z: 47.957798}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &765809447
 GameObject:
   m_ObjectHideFlags: 0
@@ -14585,7 +14641,31 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 1282607296}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 715455864}
+        m_TargetAssemblyTypeName: SceneStateRestorer, Assembly-CSharp
+        m_MethodName: RestoreInitialState
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
+      - m_Target: {fileID: 1624300173}
+        m_TargetAssemblyTypeName: UnityEngine.Animator, UnityEngine
+        m_MethodName: Play
+        m_Mode: 5
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: T1_A_1
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!114 &1282607296
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -18241,6 +18321,10 @@ PrefabInstance:
       value: T1_A
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 0e15584fc29bc5840b077c4411d37060, type: 3}
+      propertyPath: m_IsActive
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8115914953102085039, guid: 0e15584fc29bc5840b077c4411d37060, type: 3}
       propertyPath: m_IsActive
       value: 1
       objectReference: {fileID: 0}
@@ -24854,3 +24938,4 @@ SceneRoots:
   - {fileID: 88017908}
   - {fileID: 1665549562}
   - {fileID: 1700395660}
+  - {fileID: 715455865}
