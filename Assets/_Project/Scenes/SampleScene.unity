@@ -12850,7 +12850,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 671d5bd5b3721dd4f8b045a2bdff8821, type: 3}
       propertyPath: m_IsActive
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 952197911299076347, guid: 671d5bd5b3721dd4f8b045a2bdff8821, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
@@ -18878,7 +18878,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 0e15584fc29bc5840b077c4411d37060, type: 3}
       propertyPath: m_IsActive
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 8115914953102085039, guid: 0e15584fc29bc5840b077c4411d37060, type: 3}
       propertyPath: m_IsActive
