@@ -1,12 +1,14 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using UnityEditor;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
-using static UnityEngine.GraphicsBuffer;
+
+#if UNITY_EDITOR
+using UnityEditor;
+#endif
 
 namespace UI.SequentialSystem
 {
@@ -54,9 +56,7 @@ namespace UI.SequentialSystem
         {
             serializedObject.Update();
 
-            SequentialButtonManager manager = (SequentialButtonManager)target;
-
-            // 1. 将绿色大按钮置顶放置在 Inspector 最上方，防止被下方的长列表盖住
+            // 1. 将绿色大按钮置顶放置在 Inspector 最上方
             EditorGUILayout.Space(6);
             GUI.backgroundColor = new Color(0.2f, 0.85f, 0.4f);
             if (GUILayout.Button("⚡ 一键自动索引下属子按钮 (Auto Index Sub Buttons)", GUILayout.Height(42)))
@@ -86,7 +86,7 @@ namespace UI.SequentialSystem
         }
 
         /// <summary>
-        /// Unity 顶部菜单栏快捷快捷入口: Tools -> ⚡ 一键自动索引下属子按钮
+        /// Unity 顶部菜单栏快捷入口
         /// </summary>
         [MenuItem("Tools/⚡ 一键自动索引下属子按钮 (Auto Index)")]
         public static void AutoIndexAllSelected()
@@ -189,7 +189,6 @@ namespace UI.SequentialSystem
                 }
             }
 
-            // 完整过渡时间 = 动画时长 + 额外延迟
             return Mathf.Max(0.05f, animDuration + extraTransitionDelay);
         }
     }
@@ -230,14 +229,23 @@ namespace UI.SequentialSystem
         [Tooltip("手动模式下，是否允许自由点击任意按钮（取消顺序限制）")]
         [SerializeField] private bool allowFreeClickInManual = true;
 
-        [Header("图标设置 (Sprite Configuration)")]
-        [InspectorLabel("默认图标")]
-        [Tooltip("默认（未选中/待激活）图标")]
-        [SerializeField] private Sprite defaultSprite;
+        [Header("主按钮图标设置 (Main Button Sprites)")]
+        [InspectorLabel("主按钮默认图标")]
+        [Tooltip("主按钮默认（未选中/待激活）图标")]
+        [SerializeField] private Sprite mainDefaultSprite;
 
-        [InspectorLabel("选中图标")]
-        [Tooltip("选中/已完成状态图标")]
-        [SerializeField] private Sprite selectedSprite;
+        [InspectorLabel("主按钮选中图标")]
+        [Tooltip("主按钮选中/已完成状态图标")]
+        [SerializeField] private Sprite mainSelectedSprite;
+
+        [Header("子按钮图标设置 (Sub Button Sprites)")]
+        [InspectorLabel("子按钮默认图标")]
+        [Tooltip("子按钮默认（未选中/待激活）图标")]
+        [SerializeField] private Sprite subDefaultSprite;
+
+        [InspectorLabel("子按钮选中图标")]
+        [Tooltip("子按钮选中/已完成状态图标")]
+        [SerializeField] private Sprite subSelectedSprite;
 
         [Header("层级结构 (Hierarchy Config)")]
         [InspectorLabel("主按钮分组列表")]
@@ -278,12 +286,12 @@ namespace UI.SequentialSystem
         [Tooltip("全盘所有序列节点均点击/播放完成时调用的事件回调")]
         public UnityEvent onSequenceCompleted;
 
-        // 供 Editor 使用的获取接口
         public List<MainButtonGroup> GetMainButtonGroups() => mainButtonGroups;
 
 #if UNITY_EDITOR
         /// <summary>
-        /// 核心自动索引匹配算法（同时支持组件右键 ContextMenu 菜单触发与按钮触发）
+        /// 核心自动索引匹配算法
+        /// 优化优化：直接定位 ScrollRect 替代全场景搜索 GameObject
         /// </summary>
         [ContextMenu("⚡ 一键自动索引下属子按钮 (Auto Index)")]
         public void AutoIndexSubButtons()
@@ -291,20 +299,20 @@ namespace UI.SequentialSystem
             var groups = GetMainButtonGroups();
             if (groups == null || groups.Count == 0)
             {
-                UnityEditor.EditorUtility.DisplayDialog("提示", "主按钮分组列表为空！请先在 Inspector 中添加主按钮分组。", "确定");
+                EditorUtility.DisplayDialog("提示", "主按钮分组列表为空！请先在 Inspector 中添加主按钮分组。", "确定");
                 return;
             }
 
-            // 注册 Undo 操作，方便 Ctrl+Z 撤销
-            UnityEditor.Undo.RecordObject(this, "Auto Index Sub Buttons");
+            Undo.RecordObject(this, "Auto Index Sub Buttons");
 
-            // 兼容 Unity 新旧 API 获取场景中的所有 GameObject (解决 FindObjectsOfType 弃用警告)
+            // 性能优化：仅搜索 ScrollRect 替代全场景搜索 GameObject
 #if UNITY_2023_1_OR_NEWER
-            GameObject[] allObjects = UnityEngine.Object.FindObjectsByType<GameObject>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            ScrollRect[] allScrollViews = UnityEngine.Object.FindObjectsByType<ScrollRect>(FindObjectsInactive.Include, FindObjectsSortMode.None);
 #else
-            GameObject[] allObjects = UnityEngine.Object.FindObjectsOfType<GameObject>(true);
+            ScrollRect[] allScrollViews = UnityEngine.Object.FindObjectsOfType<ScrollRect>(true);
 #endif
             int totalMatchCount = 0;
+            string[] suffixesToRemove = new string[] { "-btn", "_btn", "btn", "-Button", "_Button" };
 
             for (int i = 0; i < groups.Count; i++)
             {
@@ -312,27 +320,34 @@ namespace UI.SequentialSystem
                 if (group == null || group.mainButton == null) continue;
 
                 string mainBtnName = group.mainButton.gameObject.name;
-                // 提取关键词：例如 "钻中心孔-btn" 提取出 "钻中心孔"
-                string cleanKey = mainBtnName.Replace("-btn", "").Replace("_btn", "").Replace("btn", "").Trim();
-
-                // 寻找名字包含关键词 + Scroll View 的物体
-                GameObject targetScrollView = null;
-                foreach (var obj in allObjects)
+                string cleanKey = mainBtnName;
+                foreach (var suffix in suffixesToRemove)
                 {
-                    if (obj != null && obj.name.Contains(cleanKey) && (obj.name.Contains("Scroll View") || obj.name.Contains("Scroll")))
+                    cleanKey = cleanKey.Replace(suffix, "");
+                }
+                cleanKey = cleanKey.Trim();
+
+                // 在场景中的 ScrollRect 寻找匹配项
+                ScrollRect targetScrollView = null;
+                foreach (var sv in allScrollViews)
+                {
+                    if (sv != null && sv.gameObject.name.Contains(cleanKey))
                     {
-                        targetScrollView = obj;
+                        targetScrollView = sv;
                         break;
                     }
                 }
 
                 if (targetScrollView != null)
                 {
-                    // 优先寻找 Viewport/Content
-                    Transform contentTrans = targetScrollView.transform.Find("Viewport/Content");
+                    // 优先获取 ScrollRect 的 Content 句柄，无则使用层级搜索降级处理
+                    Transform contentTrans = targetScrollView.content;
                     if (contentTrans == null)
                     {
-                        // 备用寻找模式：直接找名为 Content 的子物体
+                        contentTrans = targetScrollView.transform.Find("Viewport/Content");
+                    }
+                    if (contentTrans == null)
+                    {
                         foreach (Transform child in targetScrollView.GetComponentsInChildren<Transform>(true))
                         {
                             if (child.name.Equals("Content"))
@@ -345,7 +360,6 @@ namespace UI.SequentialSystem
 
                     if (contentTrans != null)
                     {
-                        // 提取 Content 下所有的直属 Button（排除 Scrollbar 等其他组件）
                         List<Button> foundButtons = new List<Button>();
                         for (int c = 0; c < contentTrans.childCount; c++)
                         {
@@ -356,7 +370,7 @@ namespace UI.SequentialSystem
                             }
                         }
 
-                        // 保留已有的配置（避免覆盖用户已设置的动画/事件），同时追加新找到的按钮
+                        // 保留旧配置（动画、事件等）
                         Dictionary<Button, SubButtonConfig> existingConfigs = new Dictionary<Button, SubButtonConfig>();
                         if (group.subButtons != null)
                         {
@@ -378,8 +392,7 @@ namespace UI.SequentialSystem
                             }
                             else
                             {
-                                var newCfg = new SubButtonConfig();
-                                newCfg.button = btn;
+                                var newCfg = new SubButtonConfig { button = btn };
                                 group.subButtons.Add(newCfg);
                             }
                         }
@@ -389,7 +402,7 @@ namespace UI.SequentialSystem
                     }
                     else
                     {
-                        Debug.LogWarning($"[SequentialButtonManager Editor] 找到了 ScrollView '{targetScrollView.name}'，但未在其下寻找到 Viewport/Content 层级！");
+                        Debug.LogWarning($"[SequentialButtonManager Editor] 找到了 ScrollView '{targetScrollView.name}'，但未寻找到 Content 层级！");
                     }
                 }
                 else
@@ -398,11 +411,9 @@ namespace UI.SequentialSystem
                 }
             }
 
-            // 标记场景修改，确保 Unity 会保存配置
-            UnityEditor.EditorUtility.SetDirty(this);
+            EditorUtility.SetDirty(this);
             UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(gameObject.scene);
-
-            UnityEditor.EditorUtility.DisplayDialog("自动索引完成", $"共成功匹配并索引了 {totalMatchCount} 个子按钮！", "确定");
+            EditorUtility.DisplayDialog("自动索引完成", $"共成功匹配并索引了 {totalMatchCount} 个子按钮！", "确定");
         }
 #endif
 
@@ -439,7 +450,7 @@ namespace UI.SequentialSystem
         }
 
         /// <summary>
-        /// 仅在初始化时绑定一次监听器与视觉组件
+        /// 初始化绑定事件与 Visual 组件
         /// </summary>
         private void InitializeVisualsAndListeners()
         {
@@ -477,6 +488,8 @@ namespace UI.SequentialSystem
 
         private void RegisterButton(Button btn, UnityAction clickAction)
         {
+            if (btn == null) return;
+
             btn.onClick.RemoveAllListeners();
             btn.onClick.AddListener(clickAction);
 
@@ -491,9 +504,6 @@ namespace UI.SequentialSystem
             }
         }
 
-        /// <summary>
-        /// 切换当前操作模式（自动运行 / 手动单步）
-        /// </summary>
         public void SetOperationMode(OperationMode mode)
         {
             if (currentMode == mode && isInitialized) return;
@@ -515,9 +525,6 @@ namespace UI.SequentialSystem
         public void SwitchToManualMode() => SetOperationMode(OperationMode.ManualStep);
         public void SwitchToAutoRunMode() => SetOperationMode(OperationMode.AutoRun);
 
-        /// <summary>
-        /// 开启自动运行流程
-        /// </summary>
         public void StartAutoPlay()
         {
             StopAutoPlay();
@@ -525,9 +532,6 @@ namespace UI.SequentialSystem
             autoPlayCoroutine = StartCoroutine(AutoPlayRoutine());
         }
 
-        /// <summary>
-        /// 停止自动运行流程
-        /// </summary>
         public void StopAutoPlay()
         {
             if (autoPlayCoroutine != null)
@@ -542,6 +546,8 @@ namespace UI.SequentialSystem
         {
             while (isAutoPlaying)
             {
+                if (mainButtonGroups.Count == 0) yield break;
+
                 // 若处于结束状态，重置回初始点
                 if (currentMainIndex >= mainButtonGroups.Count - 1 && isCurrentSubSequenceFinished)
                 {
@@ -562,7 +568,6 @@ namespace UI.SequentialSystem
                             ExecuteSubButtonStep(currentMainIndex, nextSubIndex);
                             var subConfig = group.subButtons[nextSubIndex];
 
-                            // 根据过渡时长（动画时长 + 额外延迟）等待
                             float waitTime = subConfig.GetTotalStepDuration();
                             yield return new WaitForSecondsRealtime(waitTime);
                         }
@@ -583,11 +588,8 @@ namespace UI.SequentialSystem
                     }
                 }
 
-                // 完成全盘序列
                 onSequenceCompleted?.Invoke();
                 yield return new WaitForSecondsRealtime(1.0f);
-
-                // 若非循环模式，停止自动播放
                 break;
             }
 
@@ -596,6 +598,8 @@ namespace UI.SequentialSystem
 
         private void ExecuteMainButtonStep(int mainIndex)
         {
+            if (mainIndex < 0 || mainIndex >= mainButtonGroups.Count) return;
+
             currentMainIndex = mainIndex;
             currentSubIndex = -1;
 
@@ -603,7 +607,6 @@ namespace UI.SequentialSystem
             bool hasSub = currentGroup.subButtons != null && currentGroup.subButtons.Count > 0;
             isCurrentSubSequenceFinished = !hasSub;
 
-            // 触发点击视觉与组内事件
             if (currentGroup.mainButton != null)
             {
                 TriggerClickVisual(currentGroup.mainButton);
@@ -616,33 +619,33 @@ namespace UI.SequentialSystem
 
         private void ExecuteSubButtonStep(int mainIndex, int subIndex)
         {
+            if (mainIndex < 0 || mainIndex >= mainButtonGroups.Count) return;
+
+            var currentGroup = mainButtonGroups[mainIndex];
+            if (subIndex < 0 || subIndex >= currentGroup.subButtons.Count) return;
+
             currentMainIndex = mainIndex;
             currentSubIndex = subIndex;
 
-            var currentGroup = mainButtonGroups[mainIndex];
             var subConfig = currentGroup.subButtons[subIndex];
 
-            // 触发按钮本身的缩放反馈
             if (subConfig.button != null)
             {
                 TriggerClickVisual(subConfig.button);
             }
 
-            // 触发自定义动画（若开启，调用 Animator.Play）
+            // 保持原有的 Animator.Play 播放逻辑
             if (subConfig.enableAnimation)
             {
                 if (subConfig.targetAnimator != null && !string.IsNullOrEmpty(subConfig.animStateName))
                 {
-                    // 参数 0 为基础层(Base Layer)，0f 代表重头开始播放动画
                     subConfig.targetAnimator.Play(subConfig.animStateName, 0, 0f);
                 }
             }
 
-            // 触发独有事件与系统事件
             subConfig.onClicked?.Invoke();
             onSubButtonCompleted?.Invoke(mainIndex, subIndex);
 
-            // 标记子序列进度
             if (currentSubIndex >= currentGroup.subButtons.Count - 1)
             {
                 isCurrentSubSequenceFinished = true;
@@ -653,16 +656,14 @@ namespace UI.SequentialSystem
 
         private void OnMainButtonClicked(int mainIndex)
         {
-            if (currentMode == OperationMode.AutoRun) return; // 自动运行模式下屏蔽直接交互
+            if (currentMode == OperationMode.AutoRun) return;
 
             if (allowFreeClickInManual)
             {
-                // 自由单步模式：允许自由跳跃选择主按钮
                 ExecuteMainButtonStep(mainIndex);
             }
             else
             {
-                // 严格顺序模式
                 if (mainIndex == currentMainIndex + 1 && isCurrentSubSequenceFinished)
                 {
                     ExecuteMainButtonStep(mainIndex);
@@ -673,16 +674,14 @@ namespace UI.SequentialSystem
 
         private void OnSubButtonClicked(int mainIndex, int subIndex)
         {
-            if (currentMode == OperationMode.AutoRun) return; // 自动运行模式下屏蔽直接交互
+            if (currentMode == OperationMode.AutoRun) return;
 
             if (allowFreeClickInManual)
             {
-                // 自由单步模式：直接执行该子按钮的对应逻辑与动画
                 ExecuteSubButtonStep(mainIndex, subIndex);
             }
             else
             {
-                // 严格顺序模式
                 if (mainIndex == currentMainIndex && subIndex == currentSubIndex + 1)
                 {
                     ExecuteSubButtonStep(mainIndex, subIndex);
@@ -700,9 +699,6 @@ namespace UI.SequentialSystem
             }
         }
 
-        /// <summary>
-        /// 重置序列状态
-        /// </summary>
         public void ResetSequence()
         {
             if (!isInitialized) InitializeVisualsAndListeners();
@@ -722,7 +718,7 @@ namespace UI.SequentialSystem
         }
 
         /// <summary>
-        /// 全局 UI 外观与交互状态刷新
+        /// 全局 UI 外观与交互状态刷新（主/子按钮独立应用不同 Sprite）
         /// </summary>
         private void UpdateAllButtonStates()
         {
@@ -734,19 +730,18 @@ namespace UI.SequentialSystem
                 bool isCurrentMain = (m == currentMainIndex);
                 bool isNextMainUnlocked = (m == currentMainIndex + 1 && isCurrentSubSequenceFinished);
 
-                // 自由模式下允许全量交互，否则按顺序限制
                 bool mainInteractable = allowFreeClickInManual || isNextMainUnlocked;
 
-                // 1. 主按钮更新
+                // 1. 主按钮独立应用 mainDefaultSprite / mainSelectedSprite
                 if (group.mainButton != null)
                 {
                     if (isCurrentMain)
-                        SetButtonAppearance(group.mainButton, selectedSprite, allowFreeClickInManual);
+                        SetButtonAppearance(group.mainButton, mainSelectedSprite, allowFreeClickInManual);
                     else
-                        SetButtonAppearance(group.mainButton, defaultSprite, mainInteractable);
+                        SetButtonAppearance(group.mainButton, mainDefaultSprite, mainInteractable);
                 }
 
-                // 2. 子按钮更新
+                // 2. 子按钮独立应用 subDefaultSprite / subSelectedSprite
                 if (group.subButtons != null)
                 {
                     for (int s = 0; s < group.subButtons.Count; s++)
@@ -760,9 +755,9 @@ namespace UI.SequentialSystem
                         bool subInteractable = allowFreeClickInManual || isNextSubUnlocked;
 
                         if (isSelectedSub)
-                            SetButtonAppearance(subConfig.button, selectedSprite, allowFreeClickInManual);
+                            SetButtonAppearance(subConfig.button, subSelectedSprite, allowFreeClickInManual);
                         else
-                            SetButtonAppearance(subConfig.button, defaultSprite, subInteractable);
+                            SetButtonAppearance(subConfig.button, subDefaultSprite, subInteractable);
                     }
                 }
             }
@@ -777,10 +772,9 @@ namespace UI.SequentialSystem
                 btn.image.sprite = sprite;
             }
 
-            // 自动运行模式下整体关闭点击交互，由系统掌控
             btn.interactable = (currentMode == OperationMode.AutoRun) ? false : interactable;
 
-            if (!interactable && visualCache.TryGetValue(btn, out var visual))
+            if (!btn.interactable && visualCache.TryGetValue(btn, out var visual))
             {
                 visual.ForceResetScale();
             }
@@ -813,6 +807,11 @@ namespace UI.SequentialSystem
         {
             button = GetComponent<Button>();
             originalScale = transform.localScale;
+        }
+
+        private void OnDisable()
+        {
+            ForceResetScale();
         }
 
         public void SetupAnimationParams(float hoverScale, float clickScale, float animDuration)
