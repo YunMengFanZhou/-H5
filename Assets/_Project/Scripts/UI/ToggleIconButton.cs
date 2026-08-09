@@ -2,32 +2,75 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 简易 Unity Toggle 图标切换脚本
+/// Unity Toggle Icon Button Script
+/// Handles switching between multiple icons/sprites on a Button click.
 /// </summary>
 public class ToggleIconButton : MonoBehaviour
 {
-    [Header("图标设置")]
+    [Header("UI Icons")]
     public Sprite defaultIcon;
     public Sprite selectedIcon;
 
-    private Image buttonImage;
-    private bool isToggled;
+    [Header("Mutual Exclusion")]
+    [Tooltip("互斥的另一个按钮，选中当前按钮时会自动让该按钮取消选中")]
+    public ToggleIconButton otherButton;
+
+    [Header("UI References")]
+    [Tooltip("The UI Image component whose sprite will be toggled. If left empty, will search on this GameObject.")]
+    [SerializeField] private Image targetImage;
+
+    public bool isSelected = false;
 
     private void Awake()
     {
-        buttonImage = GetComponent<Image>();
+        // Auto-get components if not assigned in Inspector
+        if (targetImage == null)
+        {
+            targetImage = GetComponent<Image>();
+        }
+    }
+
+    private void Start()
+    {
+        UpdateVisual();
     }
 
     /// <summary>
-    /// 切换按钮状态和图标
+    /// 选中当前按钮，并通知互斥按钮恢复默认状态
     /// </summary>
     public void Toggle()
     {
-        isToggled = !isToggled;
+        isSelected = true;
+        UpdateVisual();
 
-        if (buttonImage != null)
+        // 互斥逻辑：取消另一个按钮的选中
+        if (otherButton != null)
         {
-            buttonImage.sprite = isToggled ? selectedIcon : defaultIcon;
+            otherButton.Deselect();
+        }
+    }
+
+    /// <summary>
+    /// 取消选中状态（恢复默认图标）
+    /// </summary>
+    public void Deselect()
+    {
+        isSelected = false;
+        UpdateVisual();
+    }
+
+    /// <summary>
+    /// 根据当前状态刷新 UI 图标
+    /// </summary>
+    private void UpdateVisual()
+    {
+        if (targetImage != null)
+        {
+            Sprite activeSprite = isSelected ? selectedIcon : defaultIcon;
+            if (activeSprite != null)
+            {
+                targetImage.sprite = activeSprite;
+            }
         }
     }
 }
