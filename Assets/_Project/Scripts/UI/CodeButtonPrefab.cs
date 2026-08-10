@@ -52,7 +52,7 @@ public class CodeButtonPrefab : MonoBehaviour
         if (labelTMP != null) labelTMP.text = codeText;
     }
 
-    private void OnButtonClicked()
+    public void OnButtonClicked()
     {
         if (displayController != null)
         {
