@@ -5,6 +5,7 @@ using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using TMPro;
 
 #if UNITY_EDITOR
 using UnityEditor;
@@ -56,7 +57,6 @@ namespace UI.SequentialSystem
         {
             serializedObject.Update();
 
-            // 1. 将绿色大按钮置顶放置在 Inspector 最上方
             EditorGUILayout.Space(6);
             GUI.backgroundColor = new Color(0.2f, 0.85f, 0.4f);
             if (GUILayout.Button("⚡ 一键自动索引下属子按钮 (Auto Index Sub Buttons)", GUILayout.Height(42)))
@@ -79,15 +79,11 @@ namespace UI.SequentialSystem
                 MessageType.Info);
             EditorGUILayout.Space(6);
 
-            // 2. 绘制原生 Inspector 视图
             DrawDefaultInspector();
 
             serializedObject.ApplyModifiedProperties();
         }
 
-        /// <summary>
-        /// Unity 顶部菜单栏快捷入口
-        /// </summary>
         [MenuItem("Tools/⚡ 一键自动索引下属子按钮 (Auto Index)")]
         public static void AutoIndexAllSelected()
         {
@@ -171,9 +167,6 @@ namespace UI.SequentialSystem
         [Tooltip("该特定子按钮被点击/激活时调用的事件回调")]
         public UnityEvent onClicked;
 
-        /// <summary>
-        /// 获取当前按钮的总过渡时间（动画时长 + 额外过渡时间）
-        /// </summary>
         public float GetTotalStepDuration()
         {
             float animDuration = 0f;
@@ -289,10 +282,6 @@ namespace UI.SequentialSystem
         public List<MainButtonGroup> GetMainButtonGroups() => mainButtonGroups;
 
 #if UNITY_EDITOR
-        /// <summary>
-        /// 核心自动索引匹配算法
-        /// 优化优化：直接定位 ScrollRect 替代全场景搜索 GameObject
-        /// </summary>
         [ContextMenu("⚡ 一键自动索引下属子按钮 (Auto Index)")]
         public void AutoIndexSubButtons()
         {
@@ -305,7 +294,6 @@ namespace UI.SequentialSystem
 
             Undo.RecordObject(this, "Auto Index Sub Buttons");
 
-            // 性能优化：仅搜索 ScrollRect 替代全场景搜索 GameObject
 #if UNITY_2023_1_OR_NEWER
             ScrollRect[] allScrollViews = UnityEngine.Object.FindObjectsByType<ScrollRect>(FindObjectsInactive.Include, FindObjectsSortMode.None);
 #else
@@ -327,7 +315,6 @@ namespace UI.SequentialSystem
                 }
                 cleanKey = cleanKey.Trim();
 
-                // 在场景中的 ScrollRect 寻找匹配项
                 ScrollRect targetScrollView = null;
                 foreach (var sv in allScrollViews)
                 {
@@ -340,7 +327,6 @@ namespace UI.SequentialSystem
 
                 if (targetScrollView != null)
                 {
-                    // 优先获取 ScrollRect 的 Content 句柄，无则使用层级搜索降级处理
                     Transform contentTrans = targetScrollView.content;
                     if (contentTrans == null)
                     {
@@ -370,7 +356,6 @@ namespace UI.SequentialSystem
                             }
                         }
 
-                        // 保留旧配置（动画、事件等）
                         Dictionary<Button, SubButtonConfig> existingConfigs = new Dictionary<Button, SubButtonConfig>();
                         if (group.subButtons != null)
                         {
@@ -417,17 +402,14 @@ namespace UI.SequentialSystem
         }
 #endif
 
-        // 内部状态指针
         private int currentMainIndex = 0;
         private int currentSubIndex = -1;
         private bool isCurrentSubSequenceFinished = false;
         private bool isInitialized = false;
 
-        // 自动播放协程句柄
         private Coroutine autoPlayCoroutine;
         private bool isAutoPlaying = false;
 
-        // Visual 动画缓存
         private readonly Dictionary<Button, SequentialButtonVisual> visualCache = new Dictionary<Button, SequentialButtonVisual>();
 
         private void Awake()
@@ -450,7 +432,7 @@ namespace UI.SequentialSystem
         }
 
         /// <summary>
-        /// 初始化绑定事件与 Visual 组件
+        /// 初始化绑定事件与 Visual 组件（修复 Scale 为 0 的异常）
         /// </summary>
         private void InitializeVisualsAndListeners()
         {
@@ -486,11 +468,19 @@ namespace UI.SequentialSystem
             isInitialized = true;
         }
 
+        /// <summary>
+        /// 注册按钮事件并防范 Scale 为 0 的异常
+        /// </summary>
         private void RegisterButton(Button btn, UnityAction clickAction)
         {
             if (btn == null) return;
 
-            btn.onClick.RemoveAllListeners();
+            // ⚠️ 修复核心：如果按钮 Transform Scale 被意外设为 0，强行修复为 (1,1,1)
+            if (btn.transform.localScale.sqrMagnitude < 0.001f)
+            {
+                btn.transform.localScale = Vector3.one;
+            }
+
             btn.onClick.AddListener(clickAction);
 
             if (enableScaleFeedback)
@@ -500,6 +490,7 @@ namespace UI.SequentialSystem
                     visual = btn.gameObject.AddComponent<SequentialButtonVisual>();
                 }
                 visual.SetupAnimationParams(hoverScaleFactor, clickScaleFactor, animationDuration);
+                visual.EnsureValidScale();
                 visualCache[btn] = visual;
             }
         }
@@ -542,13 +533,15 @@ namespace UI.SequentialSystem
             isAutoPlaying = false;
         }
 
+        /// <summary>
+        /// 自动播放协程：深度修复 UGUI TextMeshPro 延迟渲染死锁与帧末强制 Rebuild
+        /// </summary>
         private IEnumerator AutoPlayRoutine()
         {
             while (isAutoPlaying)
             {
                 if (mainButtonGroups.Count == 0) yield break;
 
-                // 若处于结束状态，重置回初始点
                 if (currentMainIndex >= mainButtonGroups.Count - 1 && isCurrentSubSequenceFinished)
                 {
                     ResetSequence();
@@ -559,7 +552,18 @@ namespace UI.SequentialSystem
                 {
                     var group = mainButtonGroups[currentMainIndex];
 
-                    // 1. 如果有子按钮且尚未全部完成，顺序播放子按钮
+                    if (currentSubIndex == -1)
+                    {
+                        ExecuteMainButtonStep(currentMainIndex);
+
+                        yield return new WaitForEndOfFrame();
+                        yield return null;
+
+                        TryForceRebuildGroupScrollView(group);
+
+                        yield return new WaitForSecondsRealtime(0.3f);
+                    }
+
                     if (group.subButtons != null && group.subButtons.Count > 0 && !isCurrentSubSequenceFinished)
                     {
                         int nextSubIndex = currentSubIndex + 1;
@@ -574,11 +578,15 @@ namespace UI.SequentialSystem
                     }
                     else
                     {
-                        // 2. 无子按钮或子按钮已完成，移动到下一个主按钮
                         int nextMainIndex = currentMainIndex + 1;
                         if (nextMainIndex < mainButtonGroups.Count)
                         {
                             ExecuteMainButtonStep(nextMainIndex);
+
+                            yield return new WaitForEndOfFrame();
+                            yield return null;
+                            TryForceRebuildGroupScrollView(mainButtonGroups[nextMainIndex]);
+
                             yield return new WaitForSecondsRealtime(0.5f);
                         }
                         else
@@ -596,6 +604,84 @@ namespace UI.SequentialSystem
             isAutoPlaying = false;
         }
 
+        /// <summary>
+        /// 尝试定位 ScrollRect 并对其及其 Content 智能矫正锚点 + 强刷新布局
+        /// </summary>
+        private void TryForceRebuildGroupScrollView(MainButtonGroup group)
+        {
+            if (group == null) return;
+
+            ScrollRect scrollRect = null;
+
+            if (group.subButtons != null && group.subButtons.Count > 0)
+            {
+                for (int i = 0; i < group.subButtons.Count; i++)
+                {
+                    if (group.subButtons[i]?.button != null)
+                    {
+                        scrollRect = group.subButtons[i].button.GetComponentInParent<ScrollRect>(true);
+                        if (scrollRect != null) break;
+                    }
+                }
+            }
+
+            if (scrollRect == null && group.mainButton != null)
+            {
+                scrollRect = group.mainButton.GetComponentInParent<ScrollRect>(true);
+            }
+
+            if (scrollRect != null)
+            {
+                if (scrollRect.content != null)
+                {
+                    scrollRect.content.pivot = new Vector2(0.5f, 1f);
+                    scrollRect.content.anchorMin = new Vector2(0f, 1f);
+                    scrollRect.content.anchorMax = new Vector2(1f, 1f);
+                }
+
+                ForceRebuildLayoutRecursive(scrollRect.GetComponent<RectTransform>());
+            }
+        }
+
+        /// <summary>
+        /// 深度递归刷新 UGUI 布局（先刷新 TMP 字体尺寸，再自下而上强重建 LayoutGroup）
+        /// </summary>
+        public static void ForceRebuildLayoutRecursive(RectTransform rootRect)
+        {
+            if (rootRect == null) return;
+
+            TMP_Text[] tmps = rootRect.GetComponentsInChildren<TMP_Text>(true);
+            foreach (var tmp in tmps)
+            {
+                if (tmp != null)
+                {
+                    tmp.ForceMeshUpdate();
+                }
+            }
+
+            Canvas.ForceUpdateCanvases();
+
+            ContentSizeFitter[] fitters = rootRect.GetComponentsInChildren<ContentSizeFitter>(true);
+            for (int i = fitters.Length - 1; i >= 0; i--)
+            {
+                if (fitters[i] != null)
+                {
+                    LayoutRebuilder.ForceRebuildLayoutImmediate(fitters[i].GetComponent<RectTransform>());
+                }
+            }
+
+            LayoutGroup[] layoutGroups = rootRect.GetComponentsInChildren<LayoutGroup>(true);
+            for (int i = layoutGroups.Length - 1; i >= 0; i--)
+            {
+                if (layoutGroups[i] != null)
+                {
+                    LayoutRebuilder.ForceRebuildLayoutImmediate(layoutGroups[i].GetComponent<RectTransform>());
+                }
+            }
+
+            LayoutRebuilder.ForceRebuildLayoutImmediate(rootRect);
+        }
+
         private void ExecuteMainButtonStep(int mainIndex)
         {
             if (mainIndex < 0 || mainIndex >= mainButtonGroups.Count) return;
@@ -611,6 +697,7 @@ namespace UI.SequentialSystem
             {
                 TriggerClickVisual(currentGroup.mainButton);
             }
+
             currentGroup.onMainButtonClicked?.Invoke();
             onMainButtonChanged?.Invoke(currentMainIndex);
 
@@ -634,7 +721,6 @@ namespace UI.SequentialSystem
                 TriggerClickVisual(subConfig.button);
             }
 
-            // 保持原有的 Animator.Play 播放逻辑
             if (subConfig.enableAnimation)
             {
                 if (subConfig.targetAnimator != null && !string.IsNullOrEmpty(subConfig.animStateName))
@@ -717,9 +803,6 @@ namespace UI.SequentialSystem
             UpdateAllButtonStates();
         }
 
-        /// <summary>
-        /// 全局 UI 外观与交互状态刷新（主/子按钮独立应用不同 Sprite）
-        /// </summary>
         private void UpdateAllButtonStates()
         {
             for (int m = 0; m < mainButtonGroups.Count; m++)
@@ -732,7 +815,6 @@ namespace UI.SequentialSystem
 
                 bool mainInteractable = allowFreeClickInManual || isNextMainUnlocked;
 
-                // 1. 主按钮独立应用 mainDefaultSprite / mainSelectedSprite
                 if (group.mainButton != null)
                 {
                     if (isCurrentMain)
@@ -741,7 +823,6 @@ namespace UI.SequentialSystem
                         SetButtonAppearance(group.mainButton, mainDefaultSprite, mainInteractable);
                 }
 
-                // 2. 子按钮独立应用 subDefaultSprite / subSelectedSprite
                 if (group.subButtons != null)
                 {
                     for (int s = 0; s < group.subButtons.Count; s++)
@@ -767,6 +848,12 @@ namespace UI.SequentialSystem
         {
             if (btn == null) return;
 
+            // ⚠️ 保证按钮处于有效 Scale，避免被挤压成 0
+            if (btn.transform.localScale.sqrMagnitude < 0.001f)
+            {
+                btn.transform.localScale = Vector3.one;
+            }
+
             if (btn.image != null && sprite != null)
             {
                 btn.image.sprite = sprite;
@@ -774,9 +861,13 @@ namespace UI.SequentialSystem
 
             btn.interactable = (currentMode == OperationMode.AutoRun) ? false : interactable;
 
-            if (!btn.interactable && visualCache.TryGetValue(btn, out var visual))
+            if (visualCache.TryGetValue(btn, out var visual))
             {
-                visual.ForceResetScale();
+                visual.EnsureValidScale();
+                if (!btn.interactable)
+                {
+                    visual.ForceResetScale();
+                }
             }
         }
 
@@ -784,18 +875,19 @@ namespace UI.SequentialSystem
         {
             if (btn != null && visualCache.TryGetValue(btn, out var visual))
             {
+                visual.EnsureValidScale();
                 visual.PlayClickAnimation();
             }
         }
     }
 
     /// <summary>
-    /// UI 按压与悬停视觉组件 (与主逻辑解耦)
+    /// UI 按压与悬停视觉组件 (包含 Scale 为 0 的智能自动修复)
     /// </summary>
     public class SequentialButtonVisual : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
     {
         private Button button;
-        private Vector3 originalScale;
+        private Vector3 originalScale = Vector3.one;
         private float hoverFactor = 1.1f;
         private float clickFactor = 0.9f;
         private float duration = 0.1f;
@@ -806,7 +898,12 @@ namespace UI.SequentialSystem
         private void Awake()
         {
             button = GetComponent<Button>();
-            originalScale = transform.localScale;
+            EnsureValidScale();
+        }
+
+        private void OnEnable()
+        {
+            EnsureValidScale();
         }
 
         private void OnDisable()
@@ -814,16 +911,33 @@ namespace UI.SequentialSystem
             ForceResetScale();
         }
 
+        /// <summary>
+        /// 检查并保证 Scale 与 originalScale 绝不为 0
+        /// </summary>
+        public void EnsureValidScale()
+        {
+            if (transform.localScale.sqrMagnitude < 0.001f)
+            {
+                transform.localScale = Vector3.one;
+            }
+            if (originalScale.sqrMagnitude < 0.001f)
+            {
+                originalScale = Vector3.one;
+            }
+        }
+
         public void SetupAnimationParams(float hoverScale, float clickScale, float animDuration)
         {
             hoverFactor = hoverScale;
             clickFactor = clickScale;
             duration = animDuration;
+            EnsureValidScale();
         }
 
         public void OnPointerEnter(PointerEventData eventData)
         {
             if (button != null && !button.interactable) return;
+            EnsureValidScale();
             isHovered = true;
             StartScaleAnimation(originalScale * hoverFactor);
         }
@@ -832,11 +946,13 @@ namespace UI.SequentialSystem
         {
             isHovered = false;
             if (button != null && !button.interactable) return;
+            EnsureValidScale();
             StartScaleAnimation(originalScale);
         }
 
         public void PlayClickAnimation()
         {
+            EnsureValidScale();
             if (activeCoroutine != null) StopCoroutine(activeCoroutine);
             activeCoroutine = StartCoroutine(ClickPunchRoutine());
         }
@@ -849,6 +965,7 @@ namespace UI.SequentialSystem
                 activeCoroutine = null;
             }
             isHovered = false;
+            EnsureValidScale();
             transform.localScale = originalScale;
         }
 
@@ -877,6 +994,7 @@ namespace UI.SequentialSystem
 
         private IEnumerator ClickPunchRoutine()
         {
+            EnsureValidScale();
             Vector3 pressedScale = originalScale * clickFactor;
             float halfDuration = duration * 0.5f;
 
