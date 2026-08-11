@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="zh-cn">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <!-- 禁缩放 + 适配刘海屏安全区 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#231f20">
+    <!-- 微信/QQ 内置浏览器：尽量请求全屏、禁止其调整字体大小 -->
+    <meta name="full-screen" content="yes">
+    <meta name="x5-fullscreen" content="true">
+    <meta name="x5-page-mode" content="app">
+    <title>仿数控编程交互H5</title>
+    <link rel="icon" href="data:,">
+    <style>
+      /* ===== 基础布局 ===== */
+      html, body {
+        padding: 0; margin: 0;
+        width: 100%; height: 100%;
+        background: #231f20;
+        font-family: sans-serif;
+        overflow: hidden;
+        /* 禁止下拉刷新、回弹和文本选中，避免误触干扰游戏 */
+        overscroll-behavior: none;
+        -webkit-user-select: none; user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      body { display: flex; align-items: center; justify-content: center; }
+
+      /* ===== 容器（桌面端等比缩放，尺寸由 JS 设置内联值） ===== */
+      #unity-container {
+        position: relative;
+        width: 1920px;
+        height: calc(1080px + 40px);
+        box-shadow: 0 0 20px rgba(0,0,0,0.1);
+        border: 1px solid #ccc;
+        background: #231f20;
+      }
+
+      /* ===== 画布 ===== */
+      #unity-canvas {
+        display: block;
+        width: 1920px;
+        height: 1080px;
+        background: #231f20;
+        touch-action: none; /* 关闭浏览器手势接管，触摸交给 Unity */
+      }
+
+      /* ===== 加载界面 ===== */
+      #unity-loading-bar { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: none; text-align: center; z-index: 10; }
+      #unity-loading-bar .label { font-size: 12px; color: #aaa; }
+      #unity-progress-bar-empty { width: 160px; height: 16px; margin-top: 10px; background: rgba(255,255,255,0.12); border-radius: 10px; overflow: hidden; }
+      #unity-progress-bar-full { width: 0%; height: 100%; background: #2196F3; transition: width 0.15s ease-out; }
+      #unity-progress-text { margin-top: 8px; font-size: 12px; color: #2196F3; font-variant-numeric: tabular-nums; }
+
+      /* ===== 错误提示（致命错误：加载失败 / 上下文丢失 / 不支持 WebGL2） ===== */
+      #unity-error {
+        display: none; position: absolute; inset: 0; z-index: 30;
+        flex-direction: column; align-items: center; justify-content: center;
+        gap: 16px; box-sizing: border-box; text-align: center;
+        padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+        background: #231f20; color: #eee; font-size: 14px; line-height: 1.6;
+      }
+      #unity-error button { padding: 8px 20px; border: none; border-radius: 4px; background: #2196F3; color: #fff; font-size: 14px; cursor: pointer; }
+      #unity-error button:hover { background: #1976D2; }
+
+      /* ===== 轻量提示条（非致命的 Unity 运行时告警，不打断游戏） ===== */
+      #unity-toast {
+        position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
+        max-width: 80%; z-index: 25; display: none;
+        padding: 8px 14px; border-radius: 6px;
+        background: rgba(0,0,0,0.78); color: #fff; font-size: 12px; line-height: 1.5;
+        pointer-events: none; word-break: break-word;
+      }
+
+      /* ===== 底部栏（仅桌面端可见） ===== */
+      #unity-footer { display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 10px; background: #f8f8f8; box-sizing: border-box; }
+      #unity-build-title { font-size: 14px; font-weight: bold; color: #333; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      #unity-fullscreen-button { flex: none; width: 25px; height: 25px; cursor: pointer; background: #008CBA; border-radius: 3px; }
+      #unity-fullscreen-button::before { content: "⛶"; color: #fff; font-size: 20px; line-height: 25px; text-align: center; display: block; }
+      #unity-fullscreen-button:hover { background: #0077A3; }
+
+      /* ===== 移动端适配：铺满全屏（定位由 CSS 负责，尺寸由 JS 用真实像素负责） ===== */
+      .unity-mobile #unity-container { position: fixed; top: 0; left: 0; border: none; box-shadow: none; }
+      .unity-mobile #unity-canvas { width: 100%; height: 100%; }
+      .unity-mobile #unity-footer { display: none; }
+
+      /* ===== 横屏提示遮罩（手机端 + 竖屏时显示；最终由 JS 控制 display，CSS 作为无脚本兜底） ===== */
+      #orientation-overlay {
+        display: none; position: fixed; inset: 0; z-index: 9999;
+        flex-direction: column; align-items: center; justify-content: center;
+        background: #231f20; color: #fff; text-align: center;
+        padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+        box-sizing: border-box;
+      }
+      #orientation-overlay svg { width: 72px; height: 72px; animation: rotate-hint 1.8s ease-in-out infinite; }
+      #orientation-overlay .main { margin: 28px 0 0; font-size: 16px; line-height: 1.6; letter-spacing: 1px; color: #eee; }
+      #orientation-overlay .sub  { margin: 12px 0 0; font-size: 12px; line-height: 1.6; color: #999; }
+      @keyframes rotate-hint { 0%, 35% { transform: rotate(0deg); } 65%, 100% { transform: rotate(90deg); } }
+      @media (prefers-reduced-motion: reduce) { #orientation-overlay svg { animation: none; } }
+      /* 无脚本兜底：JS 正常运行时会用内联 display 覆盖本规则 */
+      @media screen and (orientation: portrait) { .unity-mobile #orientation-overlay { display: flex; } }
+
+      /* ===== 微信/QQ/微博内置浏览器引导遮罩（最高层级，盖过一切；由 JS 控制显隐） ===== */
+      #open-in-browser {
+        display: none; position: fixed; inset: 0; z-index: 10000;
+        flex-direction: column; align-items: center; justify-content: center;
+        background: #231f20; color: #fff; text-align: center;
+        padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+        box-sizing: border-box;
+      }
+      #open-in-browser .oib-arrow { position: absolute; top: 12px; right: 18px; width: 76px; height: 86px; }
+      #open-in-browser .oib-arrow svg { width: 100%; height: 100%; animation: oib-bounce 1.1s ease-in-out infinite; }
+      @keyframes oib-bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+      #open-in-browser .oib-main { margin: 8px 0 0; font-size: 17px; font-weight: bold; line-height: 1.7; letter-spacing: .5px; color: #eee; }
+      #open-in-browser .oib-main b { color: #ffcf6a; }
+      #open-in-browser .oib-sub { margin: 14px 0 0; font-size: 12px; line-height: 1.7; color: #999; max-width: 480px; }
+      #open-in-browser .oib-copy { margin-top: 24px; padding: 11px 24px; border: none; border-radius: 6px; background: #2196F3; color: #fff; font-size: 14px; cursor: pointer; }
+      #open-in-browser .oib-copy:active { background: #1976D2; }
+      #open-in-browser .oib-url { margin-top: 14px; font-size: 11px; color: #777; word-break: break-all; max-width: 520px; }
+      #open-in-browser .oib-continue { margin-top: 20px; font-size: 12px; color: #888; text-decoration: underline; cursor: pointer; }
+      @media (prefers-reduced-motion: reduce) { #open-in-browser .oib-arrow svg { animation: none; } }
+    </style>
+  </head>
+  <body>
+    <div id="unity-container">
+      <canvas id="unity-canvas" tabindex="-1"></canvas>
+
+      <div id="unity-loading-bar">
+        <div class="label">加载中...</div>
+        <div id="unity-progress-bar-empty"><div id="unity-progress-bar-full"></div></div>
+        <div id="unity-progress-text">0%</div>
+      </div>
+
+      <div id="unity-toast"></div>
+
+      <div id="unity-error">
+        <div id="unity-error-text"></div>
+        <button id="unity-error-reload">重新加载</button>
+      </div>
+
+      <div id="unity-footer">
+        <div id="unity-build-title">仿数控编程交互H5</div>
+        <div id="unity-fullscreen-button" title="全屏"></div>
+      </div>
+    </div>
+
+    <div id="orientation-overlay">
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="7" y="2" width="10" height="20" rx="2" stroke="#fff" stroke-width="1.6"/>
+        <line x1="10.5" y1="19" x2="13.5" y2="19" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>
+      <p class="main">请将设备旋转至横屏<br>以获得最佳体验</p>
+      <p class="sub">若旋转后仍未横屏，请关闭手机的「屏幕方向锁定」</p>
+    </div>
+
+    <div id="open-in-browser">
+      <div class="oib-arrow">
+        <svg viewBox="0 0 80 90" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M40 86 C40 50 40 40 64 20" stroke="#ffcf6a" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 9"/>
+          <path d="M50 16 L66 12 L62 30" stroke="#ffcf6a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+        </svg>
+      </div>
+      <p class="oib-main" id="oib-main"></p>
+      <p class="oib-sub" id="oib-sub"></p>
+      <button class="oib-copy" id="oib-copy">请复制链接，在手机自带浏览器打开</button>
+      <div class="oib-url" id="oib-url"></div>
+      <div class="oib-continue" id="oib-continue">仍要在当前页面继续（体验受限）,需要前往微信设置->在通用下方->点击"界面与显示"->打开"支持横屏模式"，即可正常显示</div>
+    </div>
+
+    <script>
+    (function () {
+      "use strict";
+
+      /* ============ 可调参数 ============ */
+      // 用字符串包裹占位符再 parseInt：构建后得到真实数值，未替换/预览时回退默认值，绝不报语法错
+      var BUILD_WIDTH   = parseInt("1920", 10)  || 960;
+      var BUILD_HEIGHT  = parseInt("1080", 10) || 600;
+      var FOOTER_HEIGHT = 40;
+      var MAX_DPR_DESKTOP = 2;     // 桌面端像素比上限（越高越清晰、越耗性能）
+      var MAX_DPR_MOBILE  = 2;   // 移动端像素比上限（抗锯齿敏感可调高，省电可设 1）
+      var ALLOW_UPSCALE   = false; // 桌面端是否允许放大超过原生分辨率（默认否，避免模糊与额外开销）
+
+      /* ============ DOM ============ */
+      var canvas            = document.querySelector("#unity-canvas");
+      var container         = document.querySelector("#unity-container");
+      var loadingBar        = document.querySelector("#unity-loading-bar");
+      var progressFull      = document.querySelector("#unity-progress-bar-full");
+      var progressText      = document.querySelector("#unity-progress-text");
+      var fullscreenBtn     = document.querySelector("#unity-fullscreen-button");
+      var errorBox          = document.querySelector("#unity-error");
+      var errorText         = document.querySelector("#unity-error-text");
+      var errorReload       = document.querySelector("#unity-error-reload");
+      var toastBox          = document.querySelector("#unity-toast");
+      var orientationOverlay = document.querySelector("#orientation-overlay");
+
+      var unityInstance = null;
+
+      /* ============ 环境检测 ============ */
+      function isMobileDevice() {
+        return /iPhone|iPad|iPod|Android|BlackBerry|IEMobile|Opera Mini|Windows Phone/i.test(navigator.userAgent)
+          // iPadOS 13+ 伪装成桌面 Safari 的兜底判断
+          || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      }
+      function isWeChatBrowser() {
+        return /MicroMessenger/i.test(navigator.userAgent);
+      }
+      var isMobile = isMobileDevice();
+      var isWeChat = isWeChatBrowser();
+
+      // 内置浏览器（微信/企业微信/QQ/微博）：这些 webview 不支持完整横屏/全屏，需引导去系统浏览器
+      function isInAppBrowser() {
+        var ua = navigator.userAgent;
+        return /MicroMessenger|wxwork/i.test(ua) || /\sQQ\//i.test(ua) || /Weibo/i.test(ua);
+      }
+      var isInApp = isInAppBrowser();
+      var isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent)
+        || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      var oibForce = /[?&]oibtest=1\b/.test(location.search); // 调试：URL 加 ?oibtest=1 强制预览
+
+      /* ============ WebGL2 能力检测 ============ */
+      function supportsWebGL2() {
+        try {
+          var test = document.createElement("canvas");
+          var ok = !!(window.WebGL2RenderingContext && test.getContext("webgl2"));
+          test = null;
+          return ok;
+        } catch (e) { return false; }
+      }
+
+      /* ============ 致命错误展示（替代粗暴的 alert） ============ */
+      function showError(msg, showReload) {
+        loadingBar.style.display = "none";
+        errorText.innerHTML = msg; // 允许传入带换行的提示
+        errorReload.style.display = (showReload === false) ? "none" : "";
+        errorBox.style.display = "flex";
+      }
+      errorReload.addEventListener("click", function () { location.reload(); });
+
+      /* ============ 轻量提示条（非致命告警，自动消失，不打断游戏） ============ */
+      var toastTimer = null;
+      function showToast(msg) {
+        toastBox.textContent = msg;
+        toastBox.style.display = "block";
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { toastBox.style.display = "none"; }, 3500);
+      }
+
+      /* ============ 内置浏览器引导（不加载游戏本体，引导用户去系统浏览器打开） ============ */
+      function showOpenInBrowser() {
+        var name = /MicroMessenger|wxwork/i.test(navigator.userAgent) ? "微信"
+                 : /\sQQ\//i.test(navigator.userAgent) ? "QQ"
+                 : /Weibo/i.test(navigator.userAgent) ? "微博" : "当前 App";
+        document.getElementById("oib-main").innerHTML = isIOS
+          ? '点击右上角 <b>···</b>，选择<b>「在 Safari 中打开」</b>'
+          : '点击右上角 <b>···</b>，选择<b>「在浏览器打开」</b>';
+        document.getElementById("oib-sub").innerHTML =
+          name + "内置浏览器不支持完整横屏 / 全屏，<br>请在系统浏览器中打开以获得最佳体验";
+        document.getElementById("oib-url").textContent = location.href;
+        document.getElementById("oib-copy").addEventListener("click", function () {
+          var btn = this;
+          copyLink(location.href).then(function (ok) {
+            btn.textContent = ok ? "已复制 ✓ 去浏览器粘贴打开" : "复制失败，请长按下方链接复制";
+          });
+        });
+        document.getElementById("oib-continue").addEventListener("click", function () {
+          // 用户坚持在内置浏览器继续：置标记并刷新，刷新后闸门放行、正常加载
+          try { sessionStorage.setItem("oib-continue", "1"); } catch (e) {}
+          location.reload();
+        });
+        // 引导层显示时隐藏横屏遮罩，避免两层叠加
+        if (orientationOverlay) orientationOverlay.style.display = "none";
+        document.getElementById("open-in-browser").style.display = "flex";
+      }
+      function copyLink(text) {
+        return new Promise(function (resolve) {
+          if (navigator.clipboard && window.isSecureContext)
+            navigator.clipboard.writeText(text).then(function () { resolve(true); }, function () { resolve(legacyCopy(text)); });
+          else resolve(legacyCopy(text));
+        });
+      }
+      function legacyCopy(text) {
+        try {
+          var ta = document.createElement("textarea");
+          ta.value = text; ta.setAttribute("readonly", "");
+          ta.style.cssText = "position:fixed;left:-9999px;top:0;";
+          document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+          var ok = document.execCommand("copy"); document.body.removeChild(ta); return ok;
+        } catch (e) { return false; }
+      }
+
+      /* ============ 横屏锁定（仅非微信、且浏览器支持时生效；微信无全屏权限，直接跳过） ============ */
+      function maybeLockLandscape() {
+        if (isWeChat) return; // 微信不给网页真正全屏，orientation.lock 必然失败，跳过避免无谓异常
+        try {
+          if (screen.orientation && typeof screen.orientation.lock === "function") {
+            screen.orientation.lock("landscape").catch(function () {}); // 不支持时静默，由提示遮罩兜底
+          }
+        } catch (e) {}
+      }
+
+      /* ============ 方向判断（以真实尺寸为准，规避部分 webview 媒体查询不可靠） ============ */
+      function isPortrait() {
+        return window.innerHeight > window.innerWidth;
+      }
+
+      /* ============ 横屏提示开关（JS 权威控制，覆盖 CSS 兜底规则） ============ */
+      function updateOrientation() {
+        if (!isMobile) return;
+        if (isPortrait()) {
+          orientationOverlay.style.display = "flex";
+        } else {
+          orientationOverlay.style.display = "none";
+          maybeLockLandscape();
+        }
+      }
+
+      /* ============ 响应式布局 ============ */
+      function layout() {
+        if (isMobile) {
+          // 关键：用真实像素尺寸，规避 iOS Safari / 微信 X5 下 100vh 含地址栏导致底部被裁的经典问题
+          var w = window.innerWidth;
+          var h = window.innerHeight;
+          container.style.width  = w + "px";
+          container.style.height = h + "px";
+          // 画布由 CSS 100% 撑满容器，无需在此设置
+          updateOrientation();
+          return;
+        }
+        // 桌面端：等比缩放至窗口
+        var availW = window.innerWidth;
+        var availH = window.innerHeight - FOOTER_HEIGHT;
+        var scale = Math.min(availW / BUILD_WIDTH, availH / BUILD_HEIGHT);
+        if (!ALLOW_UPSCALE) scale = Math.min(scale, 1);
+        var cw = Math.round(BUILD_WIDTH * scale);
+        var ch = Math.round(BUILD_HEIGHT * scale);
+        canvas.style.width = cw + "px";
+        canvas.style.height = ch + "px";
+        container.style.width = cw + "px";
+        container.style.height = (ch + FOOTER_HEIGHT) + "px";
+      }
+
+      /* ============ 像素比（清晰度 / 性能平衡） ============ */
+      function currentDPR() {
+        var dpr = window.devicePixelRatio || 1;
+        return Math.min(dpr, isMobile ? MAX_DPR_MOBILE : MAX_DPR_DESKTOP);
+      }
+
+      /* ============ 触摸 / 右键加固 ============ */
+      canvas.addEventListener("contextmenu", function (e) { e.preventDefault(); }); // 禁右键/长按菜单
+      // 防 iOS 双击缩放（user-scalable=no 在新版 iOS 被忽略时的兜底）
+      var lastTouch = 0;
+      document.addEventListener("touchend", function (e) {
+        var now = Date.now();
+        if (now - lastTouch <= 300) e.preventDefault();
+        lastTouch = now;
+      }, { passive: false });
+
+      /* ============ WebGL 上下文丢失（移动端切后台常见） ============ */
+      canvas.addEventListener("webglcontextlost", function (e) {
+        e.preventDefault();
+        showError("图形上下文已丢失，请重新加载页面继续游戏。");
+      }, false);
+
+      /* ============ Unity 配置 ============ */
+      var buildUrl = "Build";
+      var loaderUrl = buildUrl + "/打包.loader.js";
+      var config = {
+        dataUrl: buildUrl + "/打包.data.unityweb",
+        frameworkUrl: buildUrl + "/打包.framework.js.unityweb",
+        codeUrl: buildUrl + "/打包.wasm.unityweb",
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: "DefaultCompany",
+        productName: "仿数控编程交互H5",
+        productVersion: "0.1",
+        devicePixelRatio: currentDPR(),
+        // 非致命告警走轻提示，不再因一条警告就弹全屏错误页打断玩家
+        showBanner: function (msg, type) {
+          if (type === "error") { console.error("[Unity] " + msg); showToast(msg); }
+          else console.warn("[Unity] " + msg);
+        }
+      };
+
+      /* ============ 启动前置 ============ */
+      if (isMobile) {
+        // 关键修复：类必须加在 body（容器与遮罩的共同祖先），
+        // 原代码加在 #unity-container 上，导致 .unity-mobile #X 后代选择器全部失配，
+        // 横屏提示永远不显示、容器也不会铺满。
+        document.body.classList.add("unity-mobile");
+      }
+
+      layout();
+      window.addEventListener("resize", layout);
+      // 旋转后部分 webview（尤其微信 X5）尺寸更新有延迟，补几拍兜底
+      window.addEventListener("orientationchange", function () {
+        layout();
+        setTimeout(layout, 200);
+        setTimeout(layout, 500);
+      });
+      if (screen.orientation && screen.orientation.addEventListener) {
+        screen.orientation.addEventListener("change", layout);
+      }
+      // 从微信/系统切回前台时重新校正尺寸与方向
+      document.addEventListener("visibilitychange", function () { if (!document.hidden) layout(); });
+      window.addEventListener("pageshow", layout);
+
+      /* ============ 内置浏览器闸门：微信/QQ/微博内不加载游戏本体，仅引导去系统浏览器 ============ */
+      // 放在 WebGL2 检测与加载之前，避免在内置浏览器里白白下载几十 MB 的 .data/.wasm。
+      var oibContinued = false;
+      try { oibContinued = !!sessionStorage.getItem("oib-continue"); } catch (e) {}
+      if ((isInApp || oibForce) && !oibContinued) {
+        showOpenInBrowser();
+        return; // 不继续向下执行加载流程
+      }
+
+      /* ============ WebGL2 不支持的处理 ============ */
+      if (!supportsWebGL2()) {
+        var tip = isWeChat
+          ? "请点击右上角「···」，选择「在浏览器打开」后重试。"
+          : "请更新浏览器或更换设备后重试。";
+        showError("当前环境不支持 WebGL2，无法运行。<br>" + tip, false);
+        return;
+      }
+
+      loadingBar.style.display = "block";
+
+      /* ============ 加载 Unity ============ */
+      var script = document.createElement("script");
+      script.src = loaderUrl;
+      script.onerror = function () {
+        showError("加载器脚本加载失败，请检查网络连接或 Build 目录是否完整。");
+      };
+      script.onload = function () {
+        createUnityInstance(canvas, config, function (progress) {
+          var pct = Math.round(100 * progress);
+          progressFull.style.width = pct + "%";
+          progressText.textContent = pct + "%";
+        }).then(function (instance) {
+          unityInstance = instance;
+          loadingBar.style.display = "none";
+
+          // 桌面端全屏按钮
+          fullscreenBtn.onclick = function () { try { instance.SetFullscreen(1); } catch (e) {} };
+
+          // 移动端：仅在「非微信」环境尝试首次触摸进全屏 + 锁横屏（微信无全屏权限，强行调用无效且可能异常）
+          if (isMobile && !isWeChat) {
+            var onFirstTouch = function () {
+              try { instance.SetFullscreen(1); } catch (e) {}
+              setTimeout(maybeLockLandscape, 120);
+              window.removeEventListener("touchend", onFirstTouch);
+              window.removeEventListener("pointerdown", onFirstTouch);
+            };
+            window.addEventListener("touchend", onFirstTouch, { once: true });
+            window.addEventListener("pointerdown", onFirstTouch, { once: true });
+          }
+
+          // 加载完成后再校正一次方向（避免加载期间用户已旋转）
+          updateOrientation();
+        }).catch(function (message) {
+          showError("加载失败：" + message);
+        });
+      };
+      document.body.appendChild(script);
+
+      /* ============ 离开页面时释放资源 ============ */
+      window.addEventListener("pagehide", function () {
+        if (unityInstance) { try { unityInstance.Quit(); } catch (e) {} }
+      });
+    })();
+    </script>
+  </body>
+</html>
