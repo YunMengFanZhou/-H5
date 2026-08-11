@@ -162,6 +162,14 @@ namespace UI.SequentialSystem
         [Tooltip("动画播放结束后的额外过渡延迟时间（单位：秒）")]
         public float extraTransitionDelay = 0.5f;
 
+        [InspectorLabel("次级Animator")]
+        [Tooltip("次级 Animator 组件 (可选，不填则默认不播放)")]
+        public Animator secAnimator;
+
+        [InspectorLabel("次级动画状态名称")]
+        [Tooltip("播放次级动画的状态名称 (调用 Animator.Play)")]
+        public string secAnimStateName = "SecStateName";
+
         [Header("点击反馈事件 (Click Event Callback)")]
         [InspectorLabel("点击回调事件 (On Clicked)")]
         [Tooltip("该特定子按钮被点击/激活时调用的事件回调")]
@@ -727,6 +735,11 @@ namespace UI.SequentialSystem
                 {
                     subConfig.targetAnimator.Play(subConfig.animStateName, 0, 0f);
                 }
+                //新增次级 Animator 播放逻辑
+                if (subConfig.secAnimator != null && !string.IsNullOrEmpty(subConfig.secAnimStateName))
+                {
+                    subConfig.secAnimator.Play(subConfig.secAnimStateName, 0, 0f);
+                }
             }
 
             subConfig.onClicked?.Invoke();
@@ -882,7 +895,7 @@ namespace UI.SequentialSystem
     }
 
     /// <summary>
-    /// UI 按压与悬停视觉组件 (包含 Scale 为 0 的智能自动修复)
+    /// UI 按压与悬停视觉组件 (包含 Scale 为 0 的自动修复)
     /// </summary>
     public class SequentialButtonVisual : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
     {
