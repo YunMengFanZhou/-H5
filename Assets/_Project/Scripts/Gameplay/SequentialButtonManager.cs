@@ -439,9 +439,6 @@ namespace UI.SequentialSystem
             StopAutoPlay();
         }
 
-        /// <summary>
-        /// 初始化绑定事件与 Visual 组件（修复 Scale 为 0 的异常）
-        /// </summary>
         private void InitializeVisualsAndListeners()
         {
             if (isInitialized) return;
@@ -451,14 +448,12 @@ namespace UI.SequentialSystem
                 var group = mainButtonGroups[m];
                 if (group == null) continue;
 
-                // 绑定主按钮
                 if (group.mainButton != null)
                 {
                     int mainIdx = m;
                     RegisterButton(group.mainButton, () => OnMainButtonClicked(mainIdx));
                 }
 
-                // 绑定子按钮
                 if (group.subButtons != null)
                 {
                     for (int s = 0; s < group.subButtons.Count; s++)
@@ -476,14 +471,10 @@ namespace UI.SequentialSystem
             isInitialized = true;
         }
 
-        /// <summary>
-        /// 注册按钮事件并防范 Scale 为 0 的异常
-        /// </summary>
         private void RegisterButton(Button btn, UnityAction clickAction)
         {
             if (btn == null) return;
 
-            // ⚠️ 修复核心：如果按钮 Transform Scale 被意外设为 0，强行修复为 (1,1,1)
             if (btn.transform.localScale.sqrMagnitude < 0.001f)
             {
                 btn.transform.localScale = Vector3.one;
@@ -541,9 +532,6 @@ namespace UI.SequentialSystem
             isAutoPlaying = false;
         }
 
-        /// <summary>
-        /// 自动播放协程：深度修复 UGUI TextMeshPro 延迟渲染死锁与帧末强制 Rebuild
-        /// </summary>
         private IEnumerator AutoPlayRoutine()
         {
             while (isAutoPlaying)
@@ -612,9 +600,6 @@ namespace UI.SequentialSystem
             isAutoPlaying = false;
         }
 
-        /// <summary>
-        /// 尝试定位 ScrollRect 并对其及其 Content 智能矫正锚点 + 强刷新布局
-        /// </summary>
         private void TryForceRebuildGroupScrollView(MainButtonGroup group)
         {
             if (group == null) return;
@@ -640,20 +625,10 @@ namespace UI.SequentialSystem
 
             if (scrollRect != null)
             {
-                if (scrollRect.content != null)
-                {
-                    /*scrollRect.content.pivot = new Vector2(0.5f, 1f);
-                    scrollRect.content.anchorMin = new Vector2(0f, 1f);
-                    scrollRect.content.anchorMax = new Vector2(1f, 1f);*/
-                }
-
                 ForceRebuildLayoutRecursive(scrollRect.GetComponent<RectTransform>());
             }
         }
 
-        /// <summary>
-        /// 深度递归刷新 UGUI 布局（先刷新 TMP 字体尺寸，再自下而上强重建 LayoutGroup）
-        /// </summary>
         public static void ForceRebuildLayoutRecursive(RectTransform rootRect)
         {
             if (rootRect == null) return;
@@ -704,6 +679,12 @@ namespace UI.SequentialSystem
             if (currentGroup.mainButton != null)
             {
                 TriggerClickVisual(currentGroup.mainButton);
+
+                // 直接安全调用挂载在主按钮上的 CodeButtonPrefab 逻辑，避免递归调用 onClick 引起 StackOverflow
+                if (currentGroup.mainButton.TryGetComponent<CodeButtonPrefab>(out var codeBtn))
+                {
+                    codeBtn.OnButtonClicked();
+                }
             }
 
             currentGroup.onMainButtonClicked?.Invoke();
@@ -727,6 +708,12 @@ namespace UI.SequentialSystem
             if (subConfig.button != null)
             {
                 TriggerClickVisual(subConfig.button);
+
+                // 直接安全调用挂载在小按钮上的 CodeButtonPrefab 逻辑，避免递归调用 onClick 引起 StackOverflow
+                if (subConfig.button.TryGetComponent<CodeButtonPrefab>(out var codeBtn))
+                {
+                    codeBtn.OnButtonClicked();
+                }
             }
 
             if (subConfig.enableAnimation)
@@ -735,7 +722,6 @@ namespace UI.SequentialSystem
                 {
                     subConfig.targetAnimator.Play(subConfig.animStateName, 0, 0f);
                 }
-                //新增次级 Animator 播放逻辑
                 if (subConfig.secAnimator != null && !string.IsNullOrEmpty(subConfig.secAnimStateName))
                 {
                     subConfig.secAnimator.Play(subConfig.secAnimStateName, 0, 0f);
@@ -861,7 +847,6 @@ namespace UI.SequentialSystem
         {
             if (btn == null) return;
 
-            // ⚠️ 保证按钮处于有效 Scale，避免被挤压成 0
             if (btn.transform.localScale.sqrMagnitude < 0.001f)
             {
                 btn.transform.localScale = Vector3.one;
@@ -924,9 +909,6 @@ namespace UI.SequentialSystem
             ForceResetScale();
         }
 
-        /// <summary>
-        /// 检查并保证 Scale 与 originalScale 绝不为 0
-        /// </summary>
         public void EnsureValidScale()
         {
             if (transform.localScale.sqrMagnitude < 0.001f)
