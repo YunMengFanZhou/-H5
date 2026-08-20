@@ -60,6 +60,15 @@ public class ToggleIconButton : MonoBehaviour
     }
 
     /// <summary>
+    /// 取消选中状态（恢复默认图标）
+    /// </summary>
+    public void Select()
+    {
+        isSelected = true;
+        UpdateVisual();
+    }
+
+    /// <summary>
     /// 根据当前状态刷新 UI 图标
     /// </summary>
     private void UpdateVisual()

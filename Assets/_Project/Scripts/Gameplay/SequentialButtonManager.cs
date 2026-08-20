@@ -642,9 +642,9 @@ namespace UI.SequentialSystem
             {
                 if (scrollRect.content != null)
                 {
-                    scrollRect.content.pivot = new Vector2(0.5f, 1f);
+                    /*scrollRect.content.pivot = new Vector2(0.5f, 1f);
                     scrollRect.content.anchorMin = new Vector2(0f, 1f);
-                    scrollRect.content.anchorMax = new Vector2(1f, 1f);
+                    scrollRect.content.anchorMax = new Vector2(1f, 1f);*/
                 }
 
                 ForceRebuildLayoutRecursive(scrollRect.GetComponent<RectTransform>());

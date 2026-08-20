@@ -30,8 +30,8 @@
       /* ===== 容器（桌面端等比缩放，尺寸由 JS 设置内联值） ===== */
       #unity-container {
         position: relative;
-        width: 1920px;
-        height: calc(1080px + 40px);
+        width: 688px;
+        height: 387px;
         box-shadow: 0 0 20px rgba(0,0,0,0.1);
         border: 1px solid #ccc;
         background: #231f20;
@@ -40,8 +40,8 @@
       /* ===== 画布 ===== */
       #unity-canvas {
         display: block;
-        width: 1920px;
-        height: 1080px;
+        width: 688px;
+        height: 387px;
         background: #231f20;
         touch-action: none; /* 关闭浏览器手势接管，触摸交给 Unity */
       }
@@ -73,17 +73,9 @@
         pointer-events: none; word-break: break-word;
       }
 
-      /* ===== 底部栏（仅桌面端可见） ===== */
-      #unity-footer { display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 10px; background: #f8f8f8; box-sizing: border-box; }
-      #unity-build-title { font-size: 14px; font-weight: bold; color: #333; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      #unity-fullscreen-button { flex: none; width: 25px; height: 25px; cursor: pointer; background: #008CBA; border-radius: 3px; }
-      #unity-fullscreen-button::before { content: "⛶"; color: #fff; font-size: 20px; line-height: 25px; text-align: center; display: block; }
-      #unity-fullscreen-button:hover { background: #0077A3; }
-
       /* ===== 移动端适配：铺满全屏（定位由 CSS 负责，尺寸由 JS 用真实像素负责） ===== */
       .unity-mobile #unity-container { position: fixed; top: 0; left: 0; border: none; box-shadow: none; }
       .unity-mobile #unity-canvas { width: 100%; height: 100%; }
-      .unity-mobile #unity-footer { display: none; }
 
       /* ===== 横屏提示遮罩（手机端 + 竖屏时显示；最终由 JS 控制 display，CSS 作为无脚本兜底） ===== */
       #orientation-overlay {
@@ -138,11 +130,6 @@
         <div id="unity-error-text"></div>
         <button id="unity-error-reload">重新加载</button>
       </div>
-
-      <div id="unity-footer">
-        <div id="unity-build-title">仿数控编程交互H5</div>
-        <div id="unity-fullscreen-button" title="全屏"></div>
-      </div>
     </div>
 
     <div id="orientation-overlay">
@@ -173,13 +160,11 @@
       "use strict";
 
       /* ============ 可调参数 ============ */
-      // 用字符串包裹占位符再 parseInt：构建后得到真实数值，未替换/预览时回退默认值，绝不报语法错
-      var BUILD_WIDTH   = parseInt("1920", 10)  || 960;
-      var BUILD_HEIGHT  = parseInt("1080", 10) || 600;
-      var FOOTER_HEIGHT = 40;
-      var MAX_DPR_DESKTOP = 2;     // 桌面端像素比上限（越高越清晰、越耗性能）
-      var MAX_DPR_MOBILE  = 2;   // 移动端像素比上限（抗锯齿敏感可调高，省电可设 1）
-      var ALLOW_UPSCALE   = false; // 桌面端是否允许放大超过原生分辨率（默认否，避免模糊与额外开销）
+      var BUILD_WIDTH   = parseInt("688", 10)  || 960;
+      var BUILD_HEIGHT  = parseInt("387", 10) || 600;
+      var MAX_DPR_DESKTOP = 2;     // 桌面端像素比上限
+      var MAX_DPR_MOBILE  = 2;     // 移动端像素比上限
+      var ALLOW_UPSCALE   = false; // 桌面端是否允许放大超过原生分辨率
 
       /* ============ DOM ============ */
       var canvas            = document.querySelector("#unity-canvas");
@@ -187,7 +172,6 @@
       var loadingBar        = document.querySelector("#unity-loading-bar");
       var progressFull      = document.querySelector("#unity-progress-bar-full");
       var progressText      = document.querySelector("#unity-progress-text");
-      var fullscreenBtn     = document.querySelector("#unity-fullscreen-button");
       var errorBox          = document.querySelector("#unity-error");
       var errorText         = document.querySelector("#unity-error-text");
       var errorReload       = document.querySelector("#unity-error-reload");
@@ -199,7 +183,6 @@
       /* ============ 环境检测 ============ */
       function isMobileDevice() {
         return /iPhone|iPad|iPod|Android|BlackBerry|IEMobile|Opera Mini|Windows Phone/i.test(navigator.userAgent)
-          // iPadOS 13+ 伪装成桌面 Safari 的兜底判断
           || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
       }
       function isWeChatBrowser() {
@@ -208,7 +191,6 @@
       var isMobile = isMobileDevice();
       var isWeChat = isWeChatBrowser();
 
-      // 内置浏览器（微信/企业微信/QQ/微博）：这些 webview 不支持完整横屏/全屏，需引导去系统浏览器
       function isInAppBrowser() {
         var ua = navigator.userAgent;
         return /MicroMessenger|wxwork/i.test(ua) || /\sQQ\//i.test(ua) || /Weibo/i.test(ua);
@@ -216,7 +198,7 @@
       var isInApp = isInAppBrowser();
       var isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent)
         || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-      var oibForce = /[?&]oibtest=1\b/.test(location.search); // 调试：URL 加 ?oibtest=1 强制预览
+      var oibForce = /[?&]oibtest=1\b/.test(location.search);
 
       /* ============ WebGL2 能力检测 ============ */
       function supportsWebGL2() {
@@ -228,16 +210,16 @@
         } catch (e) { return false; }
       }
 
-      /* ============ 致命错误展示（替代粗暴的 alert） ============ */
+      /* ============ 致命错误展示 ============ */
       function showError(msg, showReload) {
         loadingBar.style.display = "none";
-        errorText.innerHTML = msg; // 允许传入带换行的提示
+        errorText.innerHTML = msg;
         errorReload.style.display = (showReload === false) ? "none" : "";
         errorBox.style.display = "flex";
       }
       errorReload.addEventListener("click", function () { location.reload(); });
 
-      /* ============ 轻量提示条（非致命告警，自动消失，不打断游戏） ============ */
+      /* ============ 轻量提示条 ============ */
       var toastTimer = null;
       function showToast(msg) {
         toastBox.textContent = msg;
@@ -246,7 +228,7 @@
         toastTimer = setTimeout(function () { toastBox.style.display = "none"; }, 3500);
       }
 
-      /* ============ 内置浏览器引导（不加载游戏本体，引导用户去系统浏览器打开） ============ */
+      /* ============ 内置浏览器引导 ============ */
       function showOpenInBrowser() {
         var name = /MicroMessenger|wxwork/i.test(navigator.userAgent) ? "微信"
                  : /\sQQ\//i.test(navigator.userAgent) ? "QQ"
@@ -264,11 +246,9 @@
           });
         });
         document.getElementById("oib-continue").addEventListener("click", function () {
-          // 用户坚持在内置浏览器继续：置标记并刷新，刷新后闸门放行、正常加载
           try { sessionStorage.setItem("oib-continue", "1"); } catch (e) {}
           location.reload();
         });
-        // 引导层显示时隐藏横屏遮罩，避免两层叠加
         if (orientationOverlay) orientationOverlay.style.display = "none";
         document.getElementById("open-in-browser").style.display = "flex";
       }
@@ -289,22 +269,20 @@
         } catch (e) { return false; }
       }
 
-      /* ============ 横屏锁定（仅非微信、且浏览器支持时生效；微信无全屏权限，直接跳过） ============ */
+      /* ============ 横屏锁定 ============ */
       function maybeLockLandscape() {
-        if (isWeChat) return; // 微信不给网页真正全屏，orientation.lock 必然失败，跳过避免无谓异常
+        if (isWeChat) return;
         try {
           if (screen.orientation && typeof screen.orientation.lock === "function") {
-            screen.orientation.lock("landscape").catch(function () {}); // 不支持时静默，由提示遮罩兜底
+            screen.orientation.lock("landscape").catch(function () {});
           }
         } catch (e) {}
       }
 
-      /* ============ 方向判断（以真实尺寸为准，规避部分 webview 媒体查询不可靠） ============ */
       function isPortrait() {
         return window.innerHeight > window.innerWidth;
       }
 
-      /* ============ 横屏提示开关（JS 权威控制，覆盖 CSS 兜底规则） ============ */
       function updateOrientation() {
         if (!isMobile) return;
         if (isPortrait()) {
@@ -318,18 +296,16 @@
       /* ============ 响应式布局 ============ */
       function layout() {
         if (isMobile) {
-          // 关键：用真实像素尺寸，规避 iOS Safari / 微信 X5 下 100vh 含地址栏导致底部被裁的经典问题
           var w = window.innerWidth;
           var h = window.innerHeight;
           container.style.width  = w + "px";
           container.style.height = h + "px";
-          // 画布由 CSS 100% 撑满容器，无需在此设置
           updateOrientation();
           return;
         }
-        // 桌面端：等比缩放至窗口
+        // 桌面端：等比缩放至窗口，无需额外减去底部栏高度
         var availW = window.innerWidth;
-        var availH = window.innerHeight - FOOTER_HEIGHT;
+        var availH = window.innerHeight;
         var scale = Math.min(availW / BUILD_WIDTH, availH / BUILD_HEIGHT);
         if (!ALLOW_UPSCALE) scale = Math.min(scale, 1);
         var cw = Math.round(BUILD_WIDTH * scale);
@@ -337,7 +313,7 @@
         canvas.style.width = cw + "px";
         canvas.style.height = ch + "px";
         container.style.width = cw + "px";
-        container.style.height = (ch + FOOTER_HEIGHT) + "px";
+        container.style.height = ch + "px";
       }
 
       /* ============ 像素比（清晰度 / 性能平衡） ============ */
@@ -346,9 +322,7 @@
         return Math.min(dpr, isMobile ? MAX_DPR_MOBILE : MAX_DPR_DESKTOP);
       }
 
-      /* ============ 触摸 / 右键加固 ============ */
-      canvas.addEventListener("contextmenu", function (e) { e.preventDefault(); }); // 禁右键/长按菜单
-      // 防 iOS 双击缩放（user-scalable=no 在新版 iOS 被忽略时的兜底）
+      canvas.addEventListener("contextmenu", function (e) { e.preventDefault(); });
       var lastTouch = 0;
       document.addEventListener("touchend", function (e) {
         var now = Date.now();
@@ -356,7 +330,6 @@
         lastTouch = now;
       }, { passive: false });
 
-      /* ============ WebGL 上下文丢失（移动端切后台常见） ============ */
       canvas.addEventListener("webglcontextlost", function (e) {
         e.preventDefault();
         showError("图形上下文已丢失，请重新加载页面继续游戏。");
@@ -364,17 +337,16 @@
 
       /* ============ Unity 配置 ============ */
       var buildUrl = "Build";
-      var loaderUrl = buildUrl + "/打包.loader.js";
+      var loaderUrl = buildUrl + "/688X387.loader.js";
       var config = {
-        dataUrl: buildUrl + "/打包.data.unityweb",
-        frameworkUrl: buildUrl + "/打包.framework.js.unityweb",
-        codeUrl: buildUrl + "/打包.wasm.unityweb",
+        dataUrl: buildUrl + "/688X387.data.unityweb",
+        frameworkUrl: buildUrl + "/688X387.framework.js.unityweb",
+        codeUrl: buildUrl + "/688X387.wasm.unityweb",
         streamingAssetsUrl: "StreamingAssets",
         companyName: "DefaultCompany",
         productName: "仿数控编程交互H5",
         productVersion: "0.1",
         devicePixelRatio: currentDPR(),
-        // 非致命告警走轻提示，不再因一条警告就弹全屏错误页打断玩家
         showBanner: function (msg, type) {
           if (type === "error") { console.error("[Unity] " + msg); showToast(msg); }
           else console.warn("[Unity] " + msg);
@@ -383,15 +355,11 @@
 
       /* ============ 启动前置 ============ */
       if (isMobile) {
-        // 关键修复：类必须加在 body（容器与遮罩的共同祖先），
-        // 原代码加在 #unity-container 上，导致 .unity-mobile #X 后代选择器全部失配，
-        // 横屏提示永远不显示、容器也不会铺满。
         document.body.classList.add("unity-mobile");
       }
 
       layout();
       window.addEventListener("resize", layout);
-      // 旋转后部分 webview（尤其微信 X5）尺寸更新有延迟，补几拍兜底
       window.addEventListener("orientationchange", function () {
         layout();
         setTimeout(layout, 200);
@@ -400,20 +368,18 @@
       if (screen.orientation && screen.orientation.addEventListener) {
         screen.orientation.addEventListener("change", layout);
       }
-      // 从微信/系统切回前台时重新校正尺寸与方向
       document.addEventListener("visibilitychange", function () { if (!document.hidden) layout(); });
       window.addEventListener("pageshow", layout);
 
-      /* ============ 内置浏览器闸门：微信/QQ/微博内不加载游戏本体，仅引导去系统浏览器 ============ */
-      // 放在 WebGL2 检测与加载之前，避免在内置浏览器里白白下载几十 MB 的 .data/.wasm。
+      /* ============ 内置浏览器闸门 ============ */
       var oibContinued = false;
       try { oibContinued = !!sessionStorage.getItem("oib-continue"); } catch (e) {}
       if ((isInApp || oibForce) && !oibContinued) {
         showOpenInBrowser();
-        return; // 不继续向下执行加载流程
+        return;
       }
 
-      /* ============ WebGL2 不支持的处理 ============ */
+      /* ============ WebGL2 检测 ============ */
       if (!supportsWebGL2()) {
         var tip = isWeChat
           ? "请点击右上角「···」，选择「在浏览器打开」后重试。"
@@ -439,10 +405,7 @@
           unityInstance = instance;
           loadingBar.style.display = "none";
 
-          // 桌面端全屏按钮
-          fullscreenBtn.onclick = function () { try { instance.SetFullscreen(1); } catch (e) {} };
-
-          // 移动端：仅在「非微信」环境尝试首次触摸进全屏 + 锁横屏（微信无全屏权限，强行调用无效且可能异常）
+          // 移动端：仅在「非微信」环境尝试首次触摸进全屏 + 锁横屏
           if (isMobile && !isWeChat) {
             var onFirstTouch = function () {
               try { instance.SetFullscreen(1); } catch (e) {}
@@ -454,7 +417,6 @@
             window.addEventListener("pointerdown", onFirstTouch, { once: true });
           }
 
-          // 加载完成后再校正一次方向（避免加载期间用户已旋转）
           updateOrientation();
         }).catch(function (message) {
           showError("加载失败：" + message);
@@ -462,7 +424,6 @@
       };
       document.body.appendChild(script);
 
-      /* ============ 离开页面时释放资源 ============ */
       window.addEventListener("pagehide", function () {
         if (unityInstance) { try { unityInstance.Quit(); } catch (e) {} }
       });
