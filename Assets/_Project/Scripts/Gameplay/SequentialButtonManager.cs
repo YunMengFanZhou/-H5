@@ -439,6 +439,9 @@ namespace UI.SequentialSystem
             StopAutoPlay();
         }
 
+        /// <summary>
+        /// 初始化绑定事件与 Visual 组件（修复 Scale 为 0 的异常）
+        /// </summary>
         private void InitializeVisualsAndListeners()
         {
             if (isInitialized) return;
@@ -448,12 +451,14 @@ namespace UI.SequentialSystem
                 var group = mainButtonGroups[m];
                 if (group == null) continue;
 
+                // 绑定主按钮
                 if (group.mainButton != null)
                 {
                     int mainIdx = m;
                     RegisterButton(group.mainButton, () => OnMainButtonClicked(mainIdx));
                 }
 
+                // 绑定子按钮
                 if (group.subButtons != null)
                 {
                     for (int s = 0; s < group.subButtons.Count; s++)
@@ -471,6 +476,9 @@ namespace UI.SequentialSystem
             isInitialized = true;
         }
 
+        /// <summary>
+        /// 注册按钮事件并防范 Scale 为 0 的异常
+        /// </summary>
         private void RegisterButton(Button btn, UnityAction clickAction)
         {
             if (btn == null) return;
@@ -532,6 +540,9 @@ namespace UI.SequentialSystem
             isAutoPlaying = false;
         }
 
+        /// <summary>
+        /// 自动播放协程：深度修复 UGUI TextMeshPro 延迟渲染死锁与帧末强制 Rebuild
+        /// </summary>
         private IEnumerator AutoPlayRoutine()
         {
             while (isAutoPlaying)
@@ -600,6 +611,9 @@ namespace UI.SequentialSystem
             isAutoPlaying = false;
         }
 
+        /// <summary>
+        /// 尝试定位 ScrollRect 并对其及其 Content 智能矫正锚点 + 强刷新布局
+        /// </summary>
         private void TryForceRebuildGroupScrollView(MainButtonGroup group)
         {
             if (group == null) return;
@@ -629,6 +643,9 @@ namespace UI.SequentialSystem
             }
         }
 
+        /// <summary>
+        /// 深度递归刷新 UGUI 布局（先刷新 TMP 字体尺寸，再自下而上强重建 LayoutGroup）
+        /// </summary>
         public static void ForceRebuildLayoutRecursive(RectTransform rootRect)
         {
             if (rootRect == null) return;
@@ -673,6 +690,10 @@ namespace UI.SequentialSystem
             currentSubIndex = -1;
 
             var currentGroup = mainButtonGroups[currentMainIndex];
+
+            // 切换主按钮时，自动定位并渲染当前主按钮下第一个子按钮动画的第一帧姿态
+            ApplyFirstSubButtonFirstFrame(currentGroup);
+
             bool hasSub = currentGroup.subButtons != null && currentGroup.subButtons.Count > 0;
             isCurrentSubSequenceFinished = !hasSub;
 
@@ -680,7 +701,7 @@ namespace UI.SequentialSystem
             {
                 TriggerClickVisual(currentGroup.mainButton);
 
-                // 直接安全调用挂载在主按钮上的 CodeButtonPrefab 逻辑，避免递归调用 onClick 引起 StackOverflow
+                // 直接安全调用挂载在主按钮上的 CodeButtonPrefab 逻辑，避免递归触发导致 StackOverflow
                 if (currentGroup.mainButton.TryGetComponent<CodeButtonPrefab>(out var codeBtn))
                 {
                     codeBtn.OnButtonClicked();
@@ -691,6 +712,29 @@ namespace UI.SequentialSystem
             onMainButtonChanged?.Invoke(currentMainIndex);
 
             UpdateAllButtonStates();
+        }
+
+        /// <summary>
+        /// 将动画渲染并固定在指定主按钮分组中第一个子按钮动画的第一帧（0f）
+        /// </summary>
+        private void ApplyFirstSubButtonFirstFrame(MainButtonGroup group)
+        {
+            if (group == null || group.subButtons == null || group.subButtons.Count == 0) return;
+
+            var firstSub = group.subButtons[0];
+            if (firstSub != null && firstSub.enableAnimation)
+            {
+                if (firstSub.targetAnimator != null && !string.IsNullOrEmpty(firstSub.animStateName))
+                {
+                    firstSub.targetAnimator.Play(firstSub.animStateName, 0, 0f);
+                    firstSub.targetAnimator.Update(0f);
+                }
+                if (firstSub.secAnimator != null && !string.IsNullOrEmpty(firstSub.secAnimStateName))
+                {
+                    firstSub.secAnimator.Play(firstSub.secAnimStateName, 0, 0f);
+                    firstSub.secAnimator.Update(0f);
+                }
+            }
         }
 
         private void ExecuteSubButtonStep(int mainIndex, int subIndex)
@@ -709,7 +753,7 @@ namespace UI.SequentialSystem
             {
                 TriggerClickVisual(subConfig.button);
 
-                // 直接安全调用挂载在小按钮上的 CodeButtonPrefab 逻辑，避免递归调用 onClick 引起 StackOverflow
+                // 安全调用挂载在子按钮上的 CodeButtonPrefab 逻辑，避免递归触发引发堆栈溢出
                 if (subConfig.button.TryGetComponent<CodeButtonPrefab>(out var codeBtn))
                 {
                     codeBtn.OnButtonClicked();
@@ -737,6 +781,38 @@ namespace UI.SequentialSystem
             }
 
             UpdateAllButtonStates();
+        }
+
+        /// <summary>
+        /// 停止并重置所有子按钮绑定的 Animator 动画，使其恢复到默认初始姿态
+        /// </summary>
+        public void StopAllSubAnimations()
+        {
+            if (mainButtonGroups == null) return;
+
+            HashSet<Animator> animatorsToReset = new HashSet<Animator>();
+
+            // 收集所有子按钮配置中关联的 Animator 引用（去重）
+            foreach (var group in mainButtonGroups)
+            {
+                if (group == null || group.subButtons == null) continue;
+                foreach (var sub in group.subButtons)
+                {
+                    if (sub == null) continue;
+                    if (sub.targetAnimator != null) animatorsToReset.Add(sub.targetAnimator);
+                    if (sub.secAnimator != null) animatorsToReset.Add(sub.secAnimator);
+                }
+            }
+
+            // 强制重置 Animator 状态并刷新姿态
+            foreach (var anim in animatorsToReset)
+            {
+                if (anim != null && anim.gameObject.activeInHierarchy && anim.enabled)
+                {
+                    anim.Rebind();
+                    anim.Update(0f);
+                }
+            }
         }
 
         private void OnMainButtonClicked(int mainIndex)
