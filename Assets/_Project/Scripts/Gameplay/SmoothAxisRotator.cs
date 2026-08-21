@@ -3,8 +3,9 @@ using UnityEngine;
 namespace VisualUtils
 {
     /// <summary>
-    /// 平滑轴向旋转控制器 (Smooth Axis Rotator)
+    /// 平滑轴向旋转控制器 (Smooth Axis Rotator) - 强力兼容 Animator 版
     /// 允许物体围绕单个指定轴进行平滑旋转，带有开启/关闭时的减速与加速缓冲。
+    /// 【纯代码解决 Animator 冲突】：采用 LateUpdate + 内部独立角度累加算法，完美解决 Animator 每一帧重置旋转导致的卡顿与抖动。
     /// </summary>
     [AddComponentMenu("Transform/Smooth Axis Rotator")]
     public class SmoothAxisRotator : MonoBehaviour
@@ -37,6 +38,9 @@ namespace VisualUtils
         private bool isRotating = false;
         private float currentSpeed = 0f;
         private float speedVelocity = 0f; // Mathf.SmoothDamp 内部使用的速度引用
+
+        // 关键核心：C# 内部独立维护的累计旋转角度，不依赖 transform.rotation 易被 Animator 擦除的当帧值
+        private float accumulatedAngle = 0f;
 
         #region 公开属性 (Properties)
         /// <summary>
@@ -75,6 +79,11 @@ namespace VisualUtils
             get => space;
             set => space = value;
         }
+
+        /// <summary>
+        /// 获取当前独立累加的旋转角度（度）
+        /// </summary>
+        public float AccumulatedAngle => accumulatedAngle;
         #endregion
 
         private void Awake()
@@ -90,19 +99,40 @@ namespace VisualUtils
             }
         }
 
-        private void Update()
+        /// <summary>
+        /// 使用 LateUpdate 确保在 Animator 评估写入之后执行，并通过独立角度累加彻底解决抖动问题
+        /// </summary>
+        private void LateUpdate()
         {
-            // 确定当前帧期望的目标速度（开启为 targetSpeed，关闭为 0）
+            // 1. 确定当前帧期望的目标速度（开启为 targetSpeed，关闭为 0）
             float desiredSpeed = isRotating ? targetSpeed : 0f;
 
-            // 使用 SmoothDamp 平滑过渡到期望速度，实现加速和减速的缓冲效果
+            // 2. 使用 SmoothDamp 平滑过渡到期望速度，实现加速和减速的缓冲效果
             currentSpeed = Mathf.SmoothDamp(currentSpeed, desiredSpeed, ref speedVelocity, smoothTime);
 
-            // 当当前速度大于极小值时执行旋转，节省性能
-            if (Mathf.Abs(currentSpeed) > 0.001f)
+            // 3. 独立计算并累加旋转角度（独立于 Animator 的帧覆盖）
+            if (Mathf.Abs(currentSpeed) > 0.0001f || Mathf.Abs(speedVelocity) > 0.0001f)
             {
-                Vector3 rotationVector = GetAxisVector(axis) * (currentSpeed * Time.deltaTime);
-                transform.Rotate(rotationVector, space);
+                accumulatedAngle += currentSpeed * Time.deltaTime;
+                // 保持角度在 -360 到 360 度之间，防止浮点数精度溢出
+                accumulatedAngle %= 360f;
+            }
+
+            // 4. 当存在累加角度时，将四元数叠加到 Animator 评估后的 transform 上
+            if (!Mathf.Approximately(accumulatedAngle, 0f))
+            {
+                Quaternion deltaRotation = Quaternion.AngleAxis(accumulatedAngle, GetAxisVector(axis));
+
+                if (space == Space.Self)
+                {
+                    // 在 Animator 本帧强行设定的 localRotation 基础上，乘上 C# 独立计算的累计旋转四元数
+                    transform.localRotation = transform.localRotation * deltaRotation;
+                }
+                else
+                {
+                    // 世界坐标系下在 Animator 本帧 rotation 基础上叠加
+                    transform.rotation = deltaRotation * transform.rotation;
+                }
             }
         }
 
@@ -147,6 +177,14 @@ namespace VisualUtils
             isRotating = false;
             currentSpeed = 0f;
             speedVelocity = 0f;
+        }
+
+        /// <summary>
+        /// 重置累积的旋转角度（使物体瞬间恢复到当前 Animator 单独控制的角度姿态）
+        /// </summary>
+        public void ResetAccumulatedAngle()
+        {
+            accumulatedAngle = 0f;
         }
 
         /// <summary>
