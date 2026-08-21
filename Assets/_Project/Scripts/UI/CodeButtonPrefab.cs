@@ -1,9 +1,10 @@
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using System.Collections;
 
 /// <summary>
-/// 挂载在红框内的每个预制体按钮上
+/// 挂载在代码按钮预制体上，负责响应点击并通知显示控制器更新文本
 /// </summary>
 [RequireComponent(typeof(Button))]
 public class CodeButtonPrefab : MonoBehaviour
@@ -23,22 +24,30 @@ public class CodeButtonPrefab : MonoBehaviour
         button = GetComponent<Button>();
         if (labelTMP == null) labelTMP = GetComponentInChildren<TMP_Text>();
 
-        // 在场景中找到控制器引用
-        displayController = FindAnyObjectByType<ProgramDisplayController>();
+        // 尝试自动寻找控制器
+        FindController();
     }
 
     private void Start()
     {
-        // 如果 Label 上已经有文字且未设定 buttonCodeText，自动提取
+        // 如果 Label 上已有文字且未设定 buttonCodeText，自动提取
         if (labelTMP != null && !string.IsNullOrEmpty(labelTMP.text) && string.IsNullOrEmpty(buttonCodeText))
         {
             buttonCodeText = labelTMP.text;
         }
 
-        // 监听按钮点击事件
+        // 绑定按钮点击事件
         if (button != null)
         {
             button.onClick.AddListener(OnButtonClicked);
+        }
+    }
+
+    private void FindController()
+    {
+        if (displayController == null)
+        {
+            displayController = FindAnyObjectByType<ProgramDisplayController>();
         }
     }
 
@@ -54,14 +63,15 @@ public class CodeButtonPrefab : MonoBehaviour
 
     public void OnButtonClicked()
     {
+        if (displayController == null) FindController();
+
         if (displayController != null)
         {
-            // 点击时向唯一链接的 TextMeshPro 发送文本
             displayController.UpdateDisplayText(buttonCodeText);
         }
         else
         {
-            Debug.LogWarning("[CodeButtonPrefab] 场景中未找到 ProgramDisplayController 控件！");
+            Debug.LogWarning("[CodeButtonPrefab] 场景中未找到 ProgramDisplayController 控件！", this);
         }
     }
 }
