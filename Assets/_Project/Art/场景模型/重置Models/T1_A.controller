@@ -72,7 +72,7 @@ AnimatorState:
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
-  m_Motion: {fileID: 1827226128182048838, guid: a5701a5ff6020c84e9cbb831e1e4d177, type: 3}
+  m_Motion: {fileID: 1827226128182048838, guid: dcd34e6cbb3d0c74181370564a3fa23b, type: 3}
   m_Tag: 
   m_SpeedParameter: 
   m_MirrorParameter: 
@@ -368,7 +368,7 @@ AnimatorState:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: T7_D
-  m_Speed: 1
+  m_Speed: 1.5
   m_CycleOffset: 0
   m_Transitions:
   - {fileID: -7137967750487669738}
@@ -573,7 +573,7 @@ AnimatorState:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: T7_E
-  m_Speed: 0.8
+  m_Speed: 1.5
   m_CycleOffset: 0
   m_Transitions:
   - {fileID: -5499263295279102207}
@@ -1499,7 +1499,7 @@ AnimatorState:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: T7_F
-  m_Speed: 0.8
+  m_Speed: 1.5
   m_CycleOffset: 0
   m_Transitions:
   - {fileID: -1236262630054014114}
@@ -1564,7 +1564,7 @@ AnimatorState:
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
-  m_Motion: {fileID: 1827226128182048838, guid: dcd34e6cbb3d0c74181370564a3fa23b, type: 3}
+  m_Motion: {fileID: 1827226128182048838, guid: 645e400a62f07d845b75b8db5eb1a501, type: 3}
   m_Tag: 
   m_SpeedParameter: 
   m_MirrorParameter: 
@@ -2396,7 +2396,7 @@ AnimatorState:
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
-  m_Motion: {fileID: 1827226128182048838, guid: 645e400a62f07d845b75b8db5eb1a501, type: 3}
+  m_Motion: {fileID: 1827226128182048838, guid: c7e23b61a827d464dbbe9c327625612c, type: 3}
   m_Tag: 
   m_SpeedParameter: 
   m_MirrorParameter: 
@@ -2656,7 +2656,7 @@ AnimatorState:
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
-  m_Motion: {fileID: 1827226128182048838, guid: c7e23b61a827d464dbbe9c327625612c, type: 3}
+  m_Motion: {fileID: 1827226128182048838, guid: 2238f10c15ae9d84983960b8209e84ed, type: 3}
   m_Tag: 
   m_SpeedParameter: 
   m_MirrorParameter: 

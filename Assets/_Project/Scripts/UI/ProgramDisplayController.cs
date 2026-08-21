@@ -80,7 +80,7 @@ public class ProgramDisplayController : MonoBehaviour
 
         // 3. 计算 TMP 文字最佳尺寸（带最大宽度约束）
         float maxTextWidth = Mathf.Max(20f, maxWidth - paddingX);
-        displayTMP.enableWordWrapping = true; // 开启自动换行保护
+        displayTMP.textWrappingMode = TextWrappingModes.Normal; // 开启自动换行保护（替代已弃用的 enableWordWrapping）
 
         // 获取在此约束宽度下要求的首选宽高
         Vector2 preferredSize = displayTMP.GetPreferredValues(newText, maxTextWidth, float.PositiveInfinity);
