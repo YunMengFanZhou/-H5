@@ -541,7 +541,7 @@ namespace UI.SequentialSystem
         }
 
         /// <summary>
-        /// 自动播放协程：深度修复 UGUI TextMeshPro 延迟渲染死锁与帧末强制 Rebuild
+        /// 自动播放协程
         /// </summary>
         private IEnumerator AutoPlayRoutine()
         {
@@ -611,9 +611,6 @@ namespace UI.SequentialSystem
             isAutoPlaying = false;
         }
 
-        /// <summary>
-        /// 尝试定位 ScrollRect 并对其及其 Content 智能矫正锚点 + 强刷新布局
-        /// </summary>
         private void TryForceRebuildGroupScrollView(MainButtonGroup group)
         {
             if (group == null) return;
@@ -643,9 +640,6 @@ namespace UI.SequentialSystem
             }
         }
 
-        /// <summary>
-        /// 深度递归刷新 UGUI 布局（先刷新 TMP 字体尺寸，再自下而上强重建 LayoutGroup）
-        /// </summary>
         public static void ForceRebuildLayoutRecursive(RectTransform rootRect)
         {
             if (rootRect == null) return;
@@ -691,7 +685,7 @@ namespace UI.SequentialSystem
 
             var currentGroup = mainButtonGroups[currentMainIndex];
 
-            // 切换主按钮时，自动定位并渲染当前主按钮下第一个子按钮动画的第一帧姿态
+            // 切换主按钮时，强行将第一个子按钮的动画定位并冻结在第 0 帧（第一帧）
             ApplyFirstSubButtonFirstFrame(currentGroup);
 
             bool hasSub = currentGroup.subButtons != null && currentGroup.subButtons.Count > 0;
@@ -715,7 +709,7 @@ namespace UI.SequentialSystem
         }
 
         /// <summary>
-        /// 将动画渲染并固定在指定主按钮分组中第一个子按钮动画的第一帧（0f）
+        /// 点击切换主按钮后，将该主按钮分组中第一个子按钮的动画定位并冻结在第一帧 (第 0 帧)
         /// </summary>
         private void ApplyFirstSubButtonFirstFrame(MainButtonGroup group)
         {
@@ -726,13 +720,15 @@ namespace UI.SequentialSystem
             {
                 if (firstSub.targetAnimator != null && !string.IsNullOrEmpty(firstSub.animStateName))
                 {
+                    firstSub.targetAnimator.speed = 0f; // 暂停播放
                     firstSub.targetAnimator.Play(firstSub.animStateName, 0, 0f);
-                    firstSub.targetAnimator.Update(0f);
+                    firstSub.targetAnimator.Update(0f); // 强制刷新并采样第 0 帧姿态
                 }
                 if (firstSub.secAnimator != null && !string.IsNullOrEmpty(firstSub.secAnimStateName))
                 {
+                    firstSub.secAnimator.speed = 0f; // 暂停播放
                     firstSub.secAnimator.Play(firstSub.secAnimStateName, 0, 0f);
-                    firstSub.secAnimator.Update(0f);
+                    firstSub.secAnimator.Update(0f); // 强制刷新并采样第 0 帧姿态
                 }
             }
         }
@@ -753,7 +749,6 @@ namespace UI.SequentialSystem
             {
                 TriggerClickVisual(subConfig.button);
 
-                // 安全调用挂载在子按钮上的 CodeButtonPrefab 逻辑，避免递归触发引发堆栈溢出
                 if (subConfig.button.TryGetComponent<CodeButtonPrefab>(out var codeBtn))
                 {
                     codeBtn.OnButtonClicked();
@@ -764,10 +759,12 @@ namespace UI.SequentialSystem
             {
                 if (subConfig.targetAnimator != null && !string.IsNullOrEmpty(subConfig.animStateName))
                 {
+                    subConfig.targetAnimator.speed = 1f; // 恢复正常播放速度
                     subConfig.targetAnimator.Play(subConfig.animStateName, 0, 0f);
                 }
                 if (subConfig.secAnimator != null && !string.IsNullOrEmpty(subConfig.secAnimStateName))
                 {
+                    subConfig.secAnimator.speed = 1f; // 恢复正常播放速度
                     subConfig.secAnimator.Play(subConfig.secAnimStateName, 0, 0f);
                 }
             }
@@ -784,33 +781,30 @@ namespace UI.SequentialSystem
         }
 
         /// <summary>
-        /// 停止并重置所有子按钮绑定的 Animator 动画，使其恢复到默认初始姿态
+        /// 停止/复位所有子按钮绑定的动画（可由外部脚本主动调用）
         /// </summary>
         public void StopAllSubAnimations()
         {
-            if (mainButtonGroups == null) return;
-
-            HashSet<Animator> animatorsToReset = new HashSet<Animator>();
-
-            // 收集所有子按钮配置中关联的 Animator 引用（去重）
             foreach (var group in mainButtonGroups)
             {
                 if (group == null || group.subButtons == null) continue;
                 foreach (var sub in group.subButtons)
                 {
-                    if (sub == null) continue;
-                    if (sub.targetAnimator != null) animatorsToReset.Add(sub.targetAnimator);
-                    if (sub.secAnimator != null) animatorsToReset.Add(sub.secAnimator);
-                }
-            }
+                    if (sub == null || !sub.enableAnimation) continue;
 
-            // 强制重置 Animator 状态并刷新姿态
-            foreach (var anim in animatorsToReset)
-            {
-                if (anim != null && anim.gameObject.activeInHierarchy && anim.enabled)
-                {
-                    anim.Rebind();
-                    anim.Update(0f);
+                    if (sub.targetAnimator != null && sub.targetAnimator.gameObject.activeInHierarchy)
+                    {
+                        sub.targetAnimator.speed = 1f;
+                        sub.targetAnimator.Rebind();
+                        sub.targetAnimator.Update(0f);
+                    }
+
+                    if (sub.secAnimator != null && sub.secAnimator.gameObject.activeInHierarchy)
+                    {
+                        sub.secAnimator.speed = 1f;
+                        sub.secAnimator.Rebind();
+                        sub.secAnimator.Update(0f);
+                    }
                 }
             }
         }
