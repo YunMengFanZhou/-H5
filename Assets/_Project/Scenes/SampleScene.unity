@@ -26442,7 +26442,7 @@ MonoBehaviour:
   targetSpeed: -1440
   space: 1
   smoothTime: 0.5
-  animatorOverridesRotation: 0
+  animatorOverridesRotation: 1
   rotateOnStart: 0
 --- !u!1 &1197973149
 GameObject:
@@ -26709,7 +26709,7 @@ MonoBehaviour:
   targetSpeed: -1440
   space: 1
   smoothTime: 0.5
-  animatorOverridesRotation: 0
+  animatorOverridesRotation: 1
   rotateOnStart: 0
 --- !u!114 &1218822832
 MonoBehaviour:
@@ -26727,7 +26727,7 @@ MonoBehaviour:
   targetSpeed: -2160
   space: 1
   smoothTime: 0.5
-  animatorOverridesRotation: 0
+  animatorOverridesRotation: 1
   rotateOnStart: 0
 --- !u!114 &1218822833
 MonoBehaviour:
@@ -26745,7 +26745,7 @@ MonoBehaviour:
   targetSpeed: -3600
   space: 1
   smoothTime: 0.5
-  animatorOverridesRotation: 0
+  animatorOverridesRotation: 1
   rotateOnStart: 0
 --- !u!114 &1218822834
 MonoBehaviour:
@@ -26763,7 +26763,7 @@ MonoBehaviour:
   targetSpeed: -4320
   space: 1
   smoothTime: 0.5
-  animatorOverridesRotation: 0
+  animatorOverridesRotation: 1
   rotateOnStart: 0
 --- !u!114 &1218822835
 MonoBehaviour:
@@ -26781,7 +26781,7 @@ MonoBehaviour:
   targetSpeed: -2880
   space: 1
   smoothTime: 0.5
-  animatorOverridesRotation: 0
+  animatorOverridesRotation: 1
   rotateOnStart: 0
 --- !u!1001 &1222069385
 PrefabInstance:
@@ -40290,7 +40290,7 @@ MonoBehaviour:
   targetSpeed: -4320
   space: 1
   smoothTime: 0.5
-  animatorOverridesRotation: 0
+  animatorOverridesRotation: 1
   rotateOnStart: 0
 --- !u!1 &2099277999
 GameObject:
@@ -41052,7 +41052,7 @@ MonoBehaviour:
   targetSpeed: -2160
   space: 1
   smoothTime: 0.5
-  animatorOverridesRotation: 0
+  animatorOverridesRotation: 1
   rotateOnStart: 0
 --- !u!33 &84256533314216579
 MeshFilter:
@@ -41239,7 +41239,7 @@ MonoBehaviour:
   targetSpeed: -3600
   space: 1
   smoothTime: 0.5
-  animatorOverridesRotation: 0
+  animatorOverridesRotation: 1
   rotateOnStart: 0
 --- !u!1 &220115480402373660
 GameObject:
@@ -42168,7 +42168,7 @@ MonoBehaviour:
   targetSpeed: -4320
   space: 1
   smoothTime: 0.5
-  animatorOverridesRotation: 0
+  animatorOverridesRotation: 1
   rotateOnStart: 0
 --- !u!33 &1679453366515357252
 MeshFilter:
@@ -43953,7 +43953,7 @@ MonoBehaviour:
   targetSpeed: -1440
   space: 1
   smoothTime: 0.5
-  animatorOverridesRotation: 0
+  animatorOverridesRotation: 1
   rotateOnStart: 0
 --- !u!1 &3179919756773188998
 GameObject:
@@ -47386,7 +47386,7 @@ MonoBehaviour:
   targetSpeed: -1440
   space: 1
   smoothTime: 0.5
-  animatorOverridesRotation: 0
+  animatorOverridesRotation: 1
   rotateOnStart: 0
 --- !u!1 &5959257604535387502
 GameObject:
@@ -47821,7 +47821,7 @@ MonoBehaviour:
   targetSpeed: -2880
   space: 1
   smoothTime: 0.5
-  animatorOverridesRotation: 0
+  animatorOverridesRotation: 1
   rotateOnStart: 0
 --- !u!1 &6469572886086610050
 GameObject:
@@ -49496,7 +49496,7 @@ MonoBehaviour:
   targetSpeed: -4320
   space: 1
   smoothTime: 0.5
-  animatorOverridesRotation: 0
+  animatorOverridesRotation: 1
   rotateOnStart: 0
 --- !u!33 &7915624042452603440
 MeshFilter:
