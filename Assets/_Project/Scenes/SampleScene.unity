@@ -11910,7 +11910,7 @@ MonoBehaviour:
               m_BoolArgument: 0
             m_CallState: 2
     - button: {fileID: 1976515721}
-      enableAnimation: 0
+      enableAnimation: 1
       targetAnimator: {fileID: 1218822822}
       animStateName: T2-B
       animationClip: {fileID: 1827226128182048838, guid: 6ad06c6c9f34ae24d989d0c43083cd09, type: 3}
