@@ -10362,6 +10362,30 @@ MonoBehaviour:
             m_StringArgument: 
             m_BoolArgument: 0
           m_CallState: 2
+        - m_Target: {fileID: 665966860}
+          m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
+          m_MethodName: StopRotation
+          m_Mode: 1
+          m_Arguments:
+            m_ObjectArgument: {fileID: 0}
+            m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+            m_IntArgument: 0
+            m_FloatArgument: 0
+            m_StringArgument: 
+            m_BoolArgument: 0
+          m_CallState: 2
+        - m_Target: {fileID: 8349829334355585134}
+          m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
+          m_MethodName: StopRotation
+          m_Mode: 1
+          m_Arguments:
+            m_ObjectArgument: {fileID: 0}
+            m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+            m_IntArgument: 0
+            m_FloatArgument: 0
+            m_StringArgument: 
+            m_BoolArgument: 0
+          m_CallState: 2
     subButtons:
     - button: {fileID: 619653934}
       enableAnimation: 1
@@ -11031,6 +11055,30 @@ MonoBehaviour:
           m_TargetAssemblyTypeName: UnityEngine.GameObject, UnityEngine
           m_MethodName: SetActive
           m_Mode: 6
+          m_Arguments:
+            m_ObjectArgument: {fileID: 0}
+            m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+            m_IntArgument: 0
+            m_FloatArgument: 0
+            m_StringArgument: 
+            m_BoolArgument: 0
+          m_CallState: 2
+        - m_Target: {fileID: 1218822835}
+          m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
+          m_MethodName: StopRotation
+          m_Mode: 1
+          m_Arguments:
+            m_ObjectArgument: {fileID: 0}
+            m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+            m_IntArgument: 0
+            m_FloatArgument: 0
+            m_StringArgument: 
+            m_BoolArgument: 0
+          m_CallState: 2
+        - m_Target: {fileID: 6457281537093297036}
+          m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
+          m_MethodName: StopRotation
+          m_Mode: 1
           m_Arguments:
             m_ObjectArgument: {fileID: 0}
             m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
@@ -11884,6 +11932,30 @@ MonoBehaviour:
             m_StringArgument: 
             m_BoolArgument: 0
           m_CallState: 2
+        - m_Target: {fileID: 1218822834}
+          m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
+          m_MethodName: StopRotation
+          m_Mode: 1
+          m_Arguments:
+            m_ObjectArgument: {fileID: 0}
+            m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+            m_IntArgument: 0
+            m_FloatArgument: 0
+            m_StringArgument: 
+            m_BoolArgument: 0
+          m_CallState: 2
+        - m_Target: {fileID: 1674923314165345865}
+          m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
+          m_MethodName: StopRotation
+          m_Mode: 1
+          m_Arguments:
+            m_ObjectArgument: {fileID: 0}
+            m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+            m_IntArgument: 0
+            m_FloatArgument: 0
+            m_StringArgument: 
+            m_BoolArgument: 0
+          m_CallState: 2
     subButtons:
     - button: {fileID: 1541341105}
       enableAnimation: 1
@@ -12645,6 +12717,30 @@ MonoBehaviour:
             m_StringArgument: 
             m_BoolArgument: 0
           m_CallState: 2
+        - m_Target: {fileID: 1218822833}
+          m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
+          m_MethodName: StopRotation
+          m_Mode: 1
+          m_Arguments:
+            m_ObjectArgument: {fileID: 0}
+            m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+            m_IntArgument: 0
+            m_FloatArgument: 0
+            m_StringArgument: 
+            m_BoolArgument: 0
+          m_CallState: 2
+        - m_Target: {fileID: 207168119811717860}
+          m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
+          m_MethodName: StopRotation
+          m_Mode: 1
+          m_Arguments:
+            m_ObjectArgument: {fileID: 0}
+            m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+            m_IntArgument: 0
+            m_FloatArgument: 0
+            m_StringArgument: 
+            m_BoolArgument: 0
+          m_CallState: 2
     subButtons:
     - button: {fileID: 1771430701}
       enableAnimation: 1
@@ -12839,20 +12935,20 @@ MonoBehaviour:
               m_BoolArgument: 1
             m_CallState: 2
     - button: {fileID: 1229763860}
-      enableAnimation: 0
-      targetAnimator: {fileID: 0}
+      enableAnimation: 1
+      targetAnimator: {fileID: 1218822822}
       animStateName: T3-E
-      animationClip: {fileID: 0}
+      animationClip: {fileID: 1827226128182048838, guid: 6d9737a41d0a7cc41a86439177333b72, type: 3}
       fallbackAnimDuration: 1
-      extraTransitionDelay: 1
-      secAnimator: {fileID: 0}
-      secAnimStateName: SecstateName
+      extraTransitionDelay: 0.5
+      secAnimator: {fileID: 2003054351762343502}
+      secAnimStateName: T3-E
       onClicked:
         m_PersistentCalls:
           m_Calls:
           - m_Target: {fileID: 1218822833}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
-            m_MethodName: StopRotation
+            m_MethodName: StartRotation
             m_Mode: 1
             m_Arguments:
               m_ObjectArgument: {fileID: 0}
@@ -12864,7 +12960,7 @@ MonoBehaviour:
             m_CallState: 2
           - m_Target: {fileID: 207168119811717860}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
-            m_MethodName: StopRotation
+            m_MethodName: StartRotation
             m_Mode: 1
             m_Arguments:
               m_ObjectArgument: {fileID: 0}
@@ -12900,7 +12996,7 @@ MonoBehaviour:
           m_Calls:
           - m_Target: {fileID: 1218822833}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
-            m_MethodName: StopRotation
+            m_MethodName: StartRotation
             m_Mode: 1
             m_Arguments:
               m_ObjectArgument: {fileID: 0}
@@ -12912,7 +13008,7 @@ MonoBehaviour:
             m_CallState: 2
           - m_Target: {fileID: 207168119811717860}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
-            m_MethodName: StopRotation
+            m_MethodName: StartRotation
             m_Mode: 1
             m_Arguments:
               m_ObjectArgument: {fileID: 0}
@@ -12946,6 +13042,30 @@ MonoBehaviour:
             m_ObjectArgument: {fileID: 0}
             m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
             m_IntArgument: 5
+            m_FloatArgument: 0
+            m_StringArgument: 
+            m_BoolArgument: 0
+          m_CallState: 2
+        - m_Target: {fileID: 1925980097}
+          m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
+          m_MethodName: StopRotation
+          m_Mode: 1
+          m_Arguments:
+            m_ObjectArgument: {fileID: 0}
+            m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+            m_IntArgument: 0
+            m_FloatArgument: 0
+            m_StringArgument: 
+            m_BoolArgument: 0
+          m_CallState: 2
+        - m_Target: {fileID: 8487573443197899932}
+          m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
+          m_MethodName: StopRotation
+          m_Mode: 1
+          m_Arguments:
+            m_ObjectArgument: {fileID: 0}
+            m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+            m_IntArgument: 0
             m_FloatArgument: 0
             m_StringArgument: 
             m_BoolArgument: 0
@@ -13443,6 +13563,30 @@ MonoBehaviour:
             m_ObjectArgument: {fileID: 0}
             m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
             m_IntArgument: 6
+            m_FloatArgument: 0
+            m_StringArgument: 
+            m_BoolArgument: 0
+          m_CallState: 2
+        - m_Target: {fileID: 1218822832}
+          m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
+          m_MethodName: StopRotation
+          m_Mode: 1
+          m_Arguments:
+            m_ObjectArgument: {fileID: 0}
+            m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+            m_IntArgument: 0
+            m_FloatArgument: 0
+            m_StringArgument: 
+            m_BoolArgument: 0
+          m_CallState: 2
+        - m_Target: {fileID: 58183116906704388}
+          m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
+          m_MethodName: StopRotation
+          m_Mode: 1
+          m_Arguments:
+            m_ObjectArgument: {fileID: 0}
+            m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+            m_IntArgument: 0
             m_FloatArgument: 0
             m_StringArgument: 
             m_BoolArgument: 0
@@ -14122,7 +14266,7 @@ MonoBehaviour:
           m_Calls:
           - m_Target: {fileID: 1218822832}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
-            m_MethodName: StopRotation
+            m_MethodName: StartRotation
             m_Mode: 1
             m_Arguments:
               m_ObjectArgument: {fileID: 0}
@@ -14134,7 +14278,7 @@ MonoBehaviour:
             m_CallState: 2
           - m_Target: {fileID: 58183116906704388}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
-            m_MethodName: StopRotation
+            m_MethodName: StartRotation
             m_Mode: 1
             m_Arguments:
               m_ObjectArgument: {fileID: 0}
@@ -14206,7 +14350,7 @@ MonoBehaviour:
           m_Calls:
           - m_Target: {fileID: 1218822832}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
-            m_MethodName: StopRotation
+            m_MethodName: StartRotation
             m_Mode: 1
             m_Arguments:
               m_ObjectArgument: {fileID: 0}
@@ -14218,7 +14362,7 @@ MonoBehaviour:
             m_CallState: 2
           - m_Target: {fileID: 58183116906704388}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
-            m_MethodName: StopRotation
+            m_MethodName: StartRotation
             m_Mode: 1
             m_Arguments:
               m_ObjectArgument: {fileID: 0}
@@ -14288,6 +14432,30 @@ MonoBehaviour:
             m_ObjectArgument: {fileID: 0}
             m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
             m_IntArgument: 7
+            m_FloatArgument: 0
+            m_StringArgument: 
+            m_BoolArgument: 0
+          m_CallState: 2
+        - m_Target: {fileID: 1218822831}
+          m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
+          m_MethodName: StopRotation
+          m_Mode: 1
+          m_Arguments:
+            m_ObjectArgument: {fileID: 0}
+            m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+            m_IntArgument: 0
+            m_FloatArgument: 0
+            m_StringArgument: 
+            m_BoolArgument: 0
+          m_CallState: 2
+        - m_Target: {fileID: 5938384457954263871}
+          m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
+          m_MethodName: StopRotation
+          m_Mode: 1
+          m_Arguments:
+            m_ObjectArgument: {fileID: 0}
+            m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+            m_IntArgument: 0
             m_FloatArgument: 0
             m_StringArgument: 
             m_BoolArgument: 0
@@ -14547,7 +14715,7 @@ MonoBehaviour:
           m_Calls:
           - m_Target: {fileID: 1218822831}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
-            m_MethodName: StopRotation
+            m_MethodName: StartRotation
             m_Mode: 1
             m_Arguments:
               m_ObjectArgument: {fileID: 0}
@@ -14559,7 +14727,7 @@ MonoBehaviour:
             m_CallState: 2
           - m_Target: {fileID: 5938384457954263871}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
-            m_MethodName: StopRotation
+            m_MethodName: StartRotation
             m_Mode: 1
             m_Arguments:
               m_ObjectArgument: {fileID: 0}
@@ -14595,7 +14763,7 @@ MonoBehaviour:
           m_Calls:
           - m_Target: {fileID: 1218822831}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
-            m_MethodName: StopRotation
+            m_MethodName: StartRotation
             m_Mode: 1
             m_Arguments:
               m_ObjectArgument: {fileID: 0}
@@ -14607,7 +14775,7 @@ MonoBehaviour:
             m_CallState: 2
           - m_Target: {fileID: 5938384457954263871}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
-            m_MethodName: StopRotation
+            m_MethodName: StartRotation
             m_Mode: 1
             m_Arguments:
               m_ObjectArgument: {fileID: 0}
@@ -14641,6 +14809,30 @@ MonoBehaviour:
             m_ObjectArgument: {fileID: 0}
             m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
             m_IntArgument: 8
+            m_FloatArgument: 0
+            m_StringArgument: 
+            m_BoolArgument: 0
+          m_CallState: 2
+        - m_Target: {fileID: 1188659703}
+          m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
+          m_MethodName: StopRotation
+          m_Mode: 1
+          m_Arguments:
+            m_ObjectArgument: {fileID: 0}
+            m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+            m_IntArgument: 0
+            m_FloatArgument: 0
+            m_StringArgument: 
+            m_BoolArgument: 0
+          m_CallState: 2
+        - m_Target: {fileID: 3135459584037242997}
+          m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
+          m_MethodName: StopRotation
+          m_Mode: 1
+          m_Arguments:
+            m_ObjectArgument: {fileID: 0}
+            m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+            m_IntArgument: 0
             m_FloatArgument: 0
             m_StringArgument: 
             m_BoolArgument: 0
@@ -15236,7 +15428,7 @@ MonoBehaviour:
           m_Calls:
           - m_Target: {fileID: 1188659703}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
-            m_MethodName: StopRotation
+            m_MethodName: StartRotation
             m_Mode: 1
             m_Arguments:
               m_ObjectArgument: {fileID: 0}
@@ -15248,7 +15440,7 @@ MonoBehaviour:
             m_CallState: 2
           - m_Target: {fileID: 3135459584037242997}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
-            m_MethodName: StopRotation
+            m_MethodName: StartRotation
             m_Mode: 1
             m_Arguments:
               m_ObjectArgument: {fileID: 0}
@@ -15320,7 +15512,7 @@ MonoBehaviour:
           m_Calls:
           - m_Target: {fileID: 1188659703}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
-            m_MethodName: StopRotation
+            m_MethodName: StartRotation
             m_Mode: 1
             m_Arguments:
               m_ObjectArgument: {fileID: 0}
@@ -15332,7 +15524,7 @@ MonoBehaviour:
             m_CallState: 2
           - m_Target: {fileID: 3135459584037242997}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
-            m_MethodName: StopRotation
+            m_MethodName: StartRotation
             m_Mode: 1
             m_Arguments:
               m_ObjectArgument: {fileID: 0}
