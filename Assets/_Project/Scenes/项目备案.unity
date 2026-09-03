@@ -907,7 +907,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 543450652739519975}
+  - {fileID: 6781369964936677755}
   m_Father: {fileID: 88017908}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &59127390
@@ -1630,7 +1630,7 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 747948698}
   m_HandleRect: {fileID: 747948697}
   m_Direction: 2
-  m_Value: 1
+  m_Value: 0
   m_Size: 1
   m_NumberOfSteps: 0
   m_OnValueChanged:
@@ -2362,7 +2362,7 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 645084207}
   m_HandleRect: {fileID: 645084206}
   m_Direction: 0
-  m_Value: 1
+  m_Value: 0
   m_Size: 1
   m_NumberOfSteps: 0
   m_OnValueChanged:
@@ -7662,7 +7662,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: aa3f5737a60d5514c8c00e61d4541560, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 0.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T1-E
       onClicked:
         m_PersistentCalls:
@@ -7691,7 +7691,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 1002643993}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
             m_MethodName: StartRotation
             m_Mode: 1
@@ -7710,7 +7710,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: 7a6407f96167e2e4ba5e0b725e338c71, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 0.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T1-F
       onClicked:
         m_PersistentCalls:
@@ -7727,7 +7727,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 1002643993}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
             m_MethodName: StartRotation
             m_Mode: 1
@@ -7758,7 +7758,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: 6539526c96b111a468116ed96888d23e, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 0.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T1-G
       onClicked:
         m_PersistentCalls:
@@ -7775,7 +7775,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 1002643993}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
             m_MethodName: StartRotation
             m_Mode: 1
@@ -7799,7 +7799,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 8535386182494423910}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: UnityEngine.GameObject, UnityEngine
             m_MethodName: SetActive
             m_Mode: 6
@@ -7818,7 +7818,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: 01a76f4d940c0d54096f16f5a86815d3, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 0.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T1-H
       onClicked:
         m_PersistentCalls:
@@ -7835,7 +7835,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 1002643993}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
             m_MethodName: StartRotation
             m_Mode: 1
@@ -7859,7 +7859,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 8535386182494423910}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: UnityEngine.GameObject, UnityEngine
             m_MethodName: SetActive
             m_Mode: 6
@@ -7907,7 +7907,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 1002643993}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
             m_MethodName: StopRotation
             m_Mode: 1
@@ -7926,7 +7926,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: 3fa5df20a02971140a6b597829c97d0d, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 0.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T1-J
       onClicked:
         m_PersistentCalls:
@@ -7967,7 +7967,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: 1e16ecb4ef3a0b6418a2026f56339edf, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 0.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T2-A
       onClicked:
         m_PersistentCalls:
@@ -7991,7 +7991,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: 6ad06c6c9f34ae24d989d0c43083cd09, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 0.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T2-B
       onClicked:
         m_PersistentCalls:
@@ -8027,7 +8027,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: 69b586fabb6a4354ca9da08b1e8e5d15, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 0.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T2-C
       onClicked:
         m_PersistentCalls:
@@ -8063,7 +8063,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: 2b96824c586297b45bac911900308b61, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 0.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T2-D
       onClicked:
         m_PersistentCalls:
@@ -8092,7 +8092,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 1002643992}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
             m_MethodName: StartRotation
             m_Mode: 1
@@ -8111,7 +8111,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: 57c05248df7262146a95c0de1f842102, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 0.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T2-E
       onClicked:
         m_PersistentCalls:
@@ -8140,7 +8140,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 1002643992}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
             m_MethodName: StartRotation
             m_Mode: 1
@@ -8152,7 +8152,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 8535386182494423910}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: UnityEngine.GameObject, UnityEngine
             m_MethodName: SetActive
             m_Mode: 6
@@ -8171,7 +8171,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: ddb23eeb88bbac543a77f6ae7dd1d48d, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 0.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T2-F
       onClicked:
         m_PersistentCalls:
@@ -8200,7 +8200,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 1002643992}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
             m_MethodName: StartRotation
             m_Mode: 1
@@ -8212,7 +8212,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 8535386182494423910}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: UnityEngine.GameObject, UnityEngine
             m_MethodName: SetActive
             m_Mode: 6
@@ -8260,7 +8260,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 1002643992}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
             m_MethodName: StopRotation
             m_Mode: 1
@@ -8279,7 +8279,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: 3949ca52a015c594da452c4ddee7a0b2, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 0.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T2-H
       onClicked:
         m_PersistentCalls:
@@ -8320,7 +8320,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: 791688444770ca2459d70d9387c786f3, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 0.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T3-A
       onClicked:
         m_PersistentCalls:
@@ -8344,7 +8344,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: 97f22aec5124d934ba845eb1b7e4b7d6, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 0.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T3-B
       onClicked:
         m_PersistentCalls:
@@ -8373,7 +8373,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 1002643991}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
             m_MethodName: StartRotation
             m_Mode: 1
@@ -8392,7 +8392,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: f082cc6a647ca4344b7166ab128a5010, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 0.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T3-C
       onClicked:
         m_PersistentCalls:
@@ -8421,7 +8421,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 1002643991}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
             m_MethodName: StartRotation
             m_Mode: 1
@@ -8440,7 +8440,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: c4cd6b40003bb154fb62280014c9c95a, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 0.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T3-D
       onClicked:
         m_PersistentCalls:
@@ -8469,7 +8469,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 1002643991}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
             m_MethodName: StartRotation
             m_Mode: 1
@@ -8517,7 +8517,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 1002643991}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
             m_MethodName: StopRotation
             m_Mode: 1
@@ -8536,7 +8536,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: 564b93b5575b2e242879beceff48143c, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 0.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T3-F
       onClicked:
         m_PersistentCalls:
@@ -8577,7 +8577,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: 9e705b19b2a675a4daa1aa80828bab52, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 0.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T4_A
       onClicked:
         m_PersistentCalls:
@@ -8601,7 +8601,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: 16c8bbea5471828458708d2977ead0f1, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 0.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T4_B
       onClicked:
         m_PersistentCalls:
@@ -8630,7 +8630,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 1002643990}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
             m_MethodName: StartRotation
             m_Mode: 1
@@ -8649,7 +8649,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: 54787ef703bd242408d055bf4b4a95cc, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 0.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T4_C
       onClicked:
         m_PersistentCalls:
@@ -8678,7 +8678,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 1002643990}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
             m_MethodName: StartRotation
             m_Mode: 1
@@ -8697,7 +8697,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: cef0cd63c3b8cf84f9b1d56e4721e72c, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 0.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T4_D
       onClicked:
         m_PersistentCalls:
@@ -8726,7 +8726,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 1002643990}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
             m_MethodName: StartRotation
             m_Mode: 1
@@ -8745,7 +8745,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: c48d230fec7621143af24d16ff6c4f1f, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 0.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T4_E
       onClicked:
         m_PersistentCalls:
@@ -8774,7 +8774,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 1002643990}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
             m_MethodName: StartRotation
             m_Mode: 1
@@ -8793,7 +8793,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: 1664a464949e70a4c8c11351502fa45f, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 0.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T4_F
       onClicked:
         m_PersistentCalls:
@@ -8822,7 +8822,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 1002643990}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
             m_MethodName: StartRotation
             m_Mode: 1
@@ -8834,7 +8834,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 8535386182494423910}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: UnityEngine.GameObject, UnityEngine
             m_MethodName: SetActive
             m_Mode: 6
@@ -8853,7 +8853,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: dc0c24b900e31ac44ac394e169f3312d, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 0.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T4_G
       onClicked:
         m_PersistentCalls:
@@ -8882,7 +8882,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 1002643990}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
             m_MethodName: StartRotation
             m_Mode: 1
@@ -8894,7 +8894,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 8535386182494423910}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: UnityEngine.GameObject, UnityEngine
             m_MethodName: SetActive
             m_Mode: 6
@@ -8942,7 +8942,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 1002643990}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
             m_MethodName: StopRotation
             m_Mode: 1
@@ -8961,7 +8961,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: 723069e640ad1bd4bbf58fcd5ab18a22, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 0.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T4_I
       onClicked:
         m_PersistentCalls:
@@ -9002,7 +9002,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: 196fdfb89fc33c542945007cca2f607d, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 0.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T5_A
       onClicked:
         m_PersistentCalls:
@@ -9026,7 +9026,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: 9bbf68d2bf1bbad4fbfa3c081b6a487b, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 0.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T5_B
       onClicked:
         m_PersistentCalls:
@@ -9055,7 +9055,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 1245692903}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
             m_MethodName: StartRotation
             m_Mode: 1
@@ -9074,7 +9074,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: b5412e7117869ee4c98dc08f998c2ff1, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 0.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T5_C
       onClicked:
         m_PersistentCalls:
@@ -9103,7 +9103,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 1245692903}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
             m_MethodName: StartRotation
             m_Mode: 1
@@ -9122,7 +9122,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: 9129399f226606848afc452636cb204c, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 0.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T5_D
       onClicked:
         m_PersistentCalls:
@@ -9151,7 +9151,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 1245692903}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
             m_MethodName: StartRotation
             m_Mode: 1
@@ -9199,7 +9199,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 1245692903}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
             m_MethodName: StopRotation
             m_Mode: 1
@@ -9218,7 +9218,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: cac909a29c2890141b4fd3330ca0a106, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 0.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T5_F
       onClicked:
         m_PersistentCalls:
@@ -9259,7 +9259,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: e9b926a2f80a91f4a9a883111eb3f1a2, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 0.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T6_A
       onClicked:
         m_PersistentCalls:
@@ -9283,7 +9283,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: bc572ff609c45f34c8e399125b36a919, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 0.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T6_B
       onClicked:
         m_PersistentCalls:
@@ -9312,7 +9312,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 1310521257}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
             m_MethodName: StartRotation
             m_Mode: 1
@@ -9331,7 +9331,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: c15c248fefb6af54c8e7b2c1b59cf2a9, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 0.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T6_C
       onClicked:
         m_PersistentCalls:
@@ -9360,7 +9360,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 1310521257}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
             m_MethodName: StartRotation
             m_Mode: 1
@@ -9379,7 +9379,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: 7399c93f56846c44ca9f102b1eaaccc0, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 0.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T6_D
       onClicked:
         m_PersistentCalls:
@@ -9408,7 +9408,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 1310521257}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
             m_MethodName: StartRotation
             m_Mode: 1
@@ -9427,7 +9427,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: c7e23b61a827d464dbbe9c327625612c, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 0.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T6_E
       onClicked:
         m_PersistentCalls:
@@ -9456,7 +9456,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 1310521257}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
             m_MethodName: StartRotation
             m_Mode: 1
@@ -9468,7 +9468,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 8535386182494423910}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: UnityEngine.GameObject, UnityEngine
             m_MethodName: SetActive
             m_Mode: 6
@@ -9487,7 +9487,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: 645e400a62f07d845b75b8db5eb1a501, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 0.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T6_F
       onClicked:
         m_PersistentCalls:
@@ -9516,7 +9516,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 1310521257}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
             m_MethodName: StartRotation
             m_Mode: 1
@@ -9528,7 +9528,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 8535386182494423910}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: UnityEngine.GameObject, UnityEngine
             m_MethodName: SetActive
             m_Mode: 6
@@ -9576,7 +9576,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 1310521257}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
             m_MethodName: StopRotation
             m_Mode: 1
@@ -9595,7 +9595,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: a5701a5ff6020c84e9cbb831e1e4d177, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 0.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T6_H
       onClicked:
         m_PersistentCalls:
@@ -9636,7 +9636,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: 51a54aa92ebf7e14184c45255550aded, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 0.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T7_A
       onClicked:
         m_PersistentCalls:
@@ -9660,7 +9660,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: 97b1c7f078d60ba448c27a2accfdc61c, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 1.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T7_B
       onClicked:
         m_PersistentCalls:
@@ -9689,7 +9689,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 2104020217}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
             m_MethodName: StartRotation
             m_Mode: 1
@@ -9708,7 +9708,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: ed6c74a8f8df16c4fae6aa61caded918, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 1.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T7_C
       onClicked:
         m_PersistentCalls:
@@ -9737,7 +9737,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 2104020217}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
             m_MethodName: StartRotation
             m_Mode: 1
@@ -9756,7 +9756,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: 45732bc8307e05249b308bb28772ca65, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 1.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T7_D
       onClicked:
         m_PersistentCalls:
@@ -9785,7 +9785,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 2104020217}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
             m_MethodName: StartRotation
             m_Mode: 1
@@ -9804,7 +9804,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: 57d882e7edad04a43bcb44d967ff4d7a, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 1.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T7_E
       onClicked:
         m_PersistentCalls:
@@ -9833,7 +9833,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 2104020217}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
             m_MethodName: StartRotation
             m_Mode: 1
@@ -9852,7 +9852,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: 1f86fadc0e5a31148be6416d263c86be, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 1.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T7_F
       onClicked:
         m_PersistentCalls:
@@ -9881,7 +9881,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 2104020217}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
             m_MethodName: StartRotation
             m_Mode: 1
@@ -9893,7 +9893,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 8535386182494423910}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: UnityEngine.GameObject, UnityEngine
             m_MethodName: SetActive
             m_Mode: 6
@@ -9912,7 +9912,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: d4d61296759edba4fbaa43901d9e6679, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 1.5
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T7_G
       onClicked:
         m_PersistentCalls:
@@ -9941,7 +9941,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 2104020217}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: VisualUtils.SmoothAxisRotator, Assembly-CSharp
             m_MethodName: StopRotation
             m_Mode: 1
@@ -9953,7 +9953,7 @@ MonoBehaviour:
               m_StringArgument: 
               m_BoolArgument: 0
             m_CallState: 2
-          - m_Target: {fileID: 8535386182494423910}
+          - m_Target: {fileID: 0}
             m_TargetAssemblyTypeName: UnityEngine.GameObject, UnityEngine
             m_MethodName: SetActive
             m_Mode: 6
@@ -9972,7 +9972,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: dec634b824d10ba4fb29bf213389851d, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 1
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: T7_H
       onClicked:
         m_PersistentCalls:
@@ -10013,7 +10013,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: 96e8c72dd97d60b46b7657185bb59455, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 1
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: end_A
       onClicked:
         m_PersistentCalls:
@@ -10037,7 +10037,7 @@ MonoBehaviour:
       animationClip: {fileID: 1827226128182048838, guid: 848d83fc6db28e046bbd332692acea40, type: 3}
       fallbackAnimDuration: 1
       extraTransitionDelay: 1
-      secAnimator: {fileID: 1002643994}
+      secAnimator: {fileID: 0}
       secAnimStateName: end_B
       onClicked:
         m_PersistentCalls:
@@ -12407,7 +12407,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 2124.7478, y: 1195.1707}
+  m_SizeDelta: {x: 1920, y: 1080}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &780084942
 MonoBehaviour:
@@ -13271,6 +13271,9 @@ MonoBehaviour:
   displayTMP: {fileID: 4797551}
   frameContainer: {fileID: 845934066}
   layoutGroup: {fileID: 845934069}
+  maxWidth: 1000
+  minWidth: 120
+  minHeight: 45
   useSmoothAnimation: 1
   animationDuration: 0.2
 --- !u!1001 &846972305
@@ -15691,7 +15694,7 @@ PrefabInstance:
   serializedVersion: 2
   m_Modification:
     serializedVersion: 3
-    m_TransformParent: {fileID: 543450652739519975}
+    m_TransformParent: {fileID: 0}
     m_Modifications:
     - target: {fileID: -8679921383154817045, guid: d7234ac5fdda19e44b4f45e2ef1638b0, type: 3}
       propertyPath: m_LocalPosition.x
@@ -16298,55 +16301,6 @@ MonoBehaviour:
     targetObject: {fileID: 1188377586}
   initializeOnStart: 1
   defaultSelectedIndex: 0
---- !u!114 &1002643990 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 9066923265727887996, guid: ebf4f162312012544bc81034f6d791ae, type: 3}
-  m_PrefabInstance: {fileID: 6781369964936677754}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 3bbcaddd6e34929469f90a2046ab091e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
---- !u!114 &1002643991 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 1589706571701692676, guid: ebf4f162312012544bc81034f6d791ae, type: 3}
-  m_PrefabInstance: {fileID: 6781369964936677754}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 3bbcaddd6e34929469f90a2046ab091e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
---- !u!114 &1002643992 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 5192082614895017032, guid: ebf4f162312012544bc81034f6d791ae, type: 3}
-  m_PrefabInstance: {fileID: 6781369964936677754}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 3bbcaddd6e34929469f90a2046ab091e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
---- !u!114 &1002643993 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 8297917328447936077, guid: ebf4f162312012544bc81034f6d791ae, type: 3}
-  m_PrefabInstance: {fileID: 6781369964936677754}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 3bbcaddd6e34929469f90a2046ab091e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
---- !u!95 &1002643994 stripped
-Animator:
-  m_CorrespondingSourceObject: {fileID: 8779196922736803149, guid: ebf4f162312012544bc81034f6d791ae, type: 3}
-  m_PrefabInstance: {fileID: 6781369964936677754}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1006210024
 GameObject:
   m_ObjectHideFlags: 0
@@ -18615,6 +18569,7 @@ MonoBehaviour:
   targetSpeed: -4320
   space: 1
   smoothTime: 0.5
+  animatorOverridesRotation: 0
   rotateOnStart: 0
 --- !u!1001 &1164076406
 PrefabInstance:
@@ -19150,6 +19105,7 @@ MonoBehaviour:
   targetSpeed: -1440
   space: 1
   smoothTime: 0.5
+  animatorOverridesRotation: 0
   rotateOnStart: 0
 --- !u!1 &1210066617
 GameObject:
@@ -19326,6 +19282,7 @@ MonoBehaviour:
   targetSpeed: -4320
   space: 1
   smoothTime: 0.5
+  animatorOverridesRotation: 0
   rotateOnStart: 0
 --- !u!1001 &1218822820
 PrefabInstance:
@@ -19567,6 +19524,7 @@ MonoBehaviour:
   targetSpeed: -1440
   space: 1
   smoothTime: 0.5
+  animatorOverridesRotation: 0
   rotateOnStart: 0
 --- !u!114 &1218822832
 MonoBehaviour:
@@ -19584,6 +19542,7 @@ MonoBehaviour:
   targetSpeed: -2160
   space: 1
   smoothTime: 0.5
+  animatorOverridesRotation: 0
   rotateOnStart: 0
 --- !u!114 &1218822833
 MonoBehaviour:
@@ -19601,6 +19560,7 @@ MonoBehaviour:
   targetSpeed: -3600
   space: 1
   smoothTime: 0.5
+  animatorOverridesRotation: 0
   rotateOnStart: 0
 --- !u!114 &1218822834
 MonoBehaviour:
@@ -19618,6 +19578,7 @@ MonoBehaviour:
   targetSpeed: -4320
   space: 1
   smoothTime: 0.5
+  animatorOverridesRotation: 0
   rotateOnStart: 0
 --- !u!114 &1218822835
 MonoBehaviour:
@@ -19635,6 +19596,7 @@ MonoBehaviour:
   targetSpeed: -2880
   space: 1
   smoothTime: 0.5
+  animatorOverridesRotation: 0
   rotateOnStart: 0
 --- !u!1001 &1229763858
 PrefabInstance:
@@ -19883,17 +19845,6 @@ MonoBehaviour:
   m_ChildScaleWidth: 0
   m_ChildScaleHeight: 0
   m_ReverseArrangement: 0
---- !u!114 &1245692903 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 5086366672620960806, guid: ebf4f162312012544bc81034f6d791ae, type: 3}
-  m_PrefabInstance: {fileID: 6781369964936677754}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 3bbcaddd6e34929469f90a2046ab091e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
 --- !u!1 &1261389998
 GameObject:
   m_ObjectHideFlags: 0
@@ -20814,17 +20765,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1294266166}
   m_CullTransparentMesh: 1
---- !u!114 &1310521257 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 1718057942046711860, guid: ebf4f162312012544bc81034f6d791ae, type: 3}
-  m_PrefabInstance: {fileID: 6781369964936677754}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 3bbcaddd6e34929469f90a2046ab091e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
 --- !u!1001 &1326070500
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -28437,6 +28377,7 @@ MonoBehaviour:
   targetSpeed: -4320
   space: 1
   smoothTime: 0.5
+  animatorOverridesRotation: 0
   rotateOnStart: 0
 --- !u!114 &1884601530
 MonoBehaviour:
@@ -28454,6 +28395,7 @@ MonoBehaviour:
   targetSpeed: -4320
   space: 1
   smoothTime: 0.5
+  animatorOverridesRotation: 0
   rotateOnStart: 0
 --- !u!114 &1884601531
 MonoBehaviour:
@@ -28471,6 +28413,7 @@ MonoBehaviour:
   targetSpeed: -4320
   space: 1
   smoothTime: 0.5
+  animatorOverridesRotation: 0
   rotateOnStart: 0
 --- !u!114 &1884601532
 MonoBehaviour:
@@ -28488,6 +28431,7 @@ MonoBehaviour:
   targetSpeed: -4320
   space: 1
   smoothTime: 0.5
+  animatorOverridesRotation: 0
   rotateOnStart: 0
 --- !u!95 &1884601533
 Animator:
@@ -29207,6 +29151,7 @@ MonoBehaviour:
   targetSpeed: -4320
   space: 1
   smoothTime: 0.5
+  animatorOverridesRotation: 0
   rotateOnStart: 0
 --- !u!1 &1915390940
 GameObject:
@@ -29244,75 +29189,6 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: -20}
   m_Pivot: {x: 0.5, y: 0.5}
---- !u!1001 &1927417407
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 0}
-    m_Modifications:
-    - target: {fileID: 338197847997367473, guid: 82459e908cbc91246b30453c6077efc3, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 338197847997367473, guid: 82459e908cbc91246b30453c6077efc3, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 338197847997367473, guid: 82459e908cbc91246b30453c6077efc3, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 338197847997367473, guid: 82459e908cbc91246b30453c6077efc3, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 338197847997367473, guid: 82459e908cbc91246b30453c6077efc3, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 338197847997367473, guid: 82459e908cbc91246b30453c6077efc3, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 338197847997367473, guid: 82459e908cbc91246b30453c6077efc3, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 338197847997367473, guid: 82459e908cbc91246b30453c6077efc3, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 338197847997367473, guid: 82459e908cbc91246b30453c6077efc3, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 338197847997367473, guid: 82459e908cbc91246b30453c6077efc3, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1224978425761037012, guid: 82459e908cbc91246b30453c6077efc3, type: 3}
-      propertyPath: m_IsActive
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5326887704222322833, guid: 82459e908cbc91246b30453c6077efc3, type: 3}
-      propertyPath: m_IsActive
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 6698695098928133589, guid: 82459e908cbc91246b30453c6077efc3, type: 3}
-      propertyPath: m_Name
-      value: "\u6BD4\u4F8B\u5C3A"
-      objectReference: {fileID: 0}
-    - target: {fileID: 7291452339847548438, guid: 82459e908cbc91246b30453c6077efc3, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 8.8
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 82459e908cbc91246b30453c6077efc3, type: 3}
 --- !u!1 &1946306515 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 2dcbb2c343fedec4692cc373b765eace, type: 3}
@@ -32067,6 +31943,7 @@ MonoBehaviour:
   targetSpeed: -4320
   space: 1
   smoothTime: 0.5
+  animatorOverridesRotation: 0
   rotateOnStart: 0
 --- !u!1 &2099277999
 GameObject:
@@ -32331,17 +32208,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2102970194}
   m_CullTransparentMesh: 1
---- !u!114 &2104020217 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 6308142659690980743, guid: ebf4f162312012544bc81034f6d791ae, type: 3}
-  m_PrefabInstance: {fileID: 6781369964936677754}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 3bbcaddd6e34929469f90a2046ab091e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
 --- !u!1 &2125149713
 GameObject:
   m_ObjectHideFlags: 0
@@ -32774,11 +32640,6 @@ Transform:
   - {fileID: 469950343488860899}
   m_Father: {fileID: 703223152}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!4 &543450652739519975 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 9033678695985631777, guid: ebf4f162312012544bc81034f6d791ae, type: 3}
-  m_PrefabInstance: {fileID: 6781369964936677754}
-  m_PrefabAsset: {fileID: 0}
 --- !u!33 &560781877052042237
 MeshFilter:
   m_ObjectHideFlags: 0
@@ -37032,11 +36893,16 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects:
-    - targetCorrespondingSourceObject: {fileID: 9033678695985631777, guid: ebf4f162312012544bc81034f6d791ae, type: 3}
-      insertIndex: 0
+    - targetCorrespondingSourceObject: {fileID: 1007879365135862624, guid: ebf4f162312012544bc81034f6d791ae, type: 3}
+      insertIndex: -1
       addedObject: {fileID: 985314171}
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: ebf4f162312012544bc81034f6d791ae, type: 3}
+--- !u!4 &6781369964936677755 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 1007879365135862624, guid: ebf4f162312012544bc81034f6d791ae, type: 3}
+  m_PrefabInstance: {fileID: 6781369964936677754}
+  m_PrefabAsset: {fileID: 0}
 --- !u!33 &6797304214859852627
 MeshFilter:
   m_ObjectHideFlags: 0
@@ -38013,11 +37879,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 3339186364365163671}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &8535386182494423910 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 5494503162701809357, guid: ebf4f162312012544bc81034f6d791ae, type: 3}
-  m_PrefabInstance: {fileID: 6781369964936677754}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &8535386183760090565
 GameObject:
   m_ObjectHideFlags: 0
@@ -38286,4 +38147,3 @@ SceneRoots:
   - {fileID: 715455865}
   - {fileID: 583416785}
   - {fileID: 538960353}
-  - {fileID: 1927417407}

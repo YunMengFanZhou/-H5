@@ -3,9 +3,9 @@ using UnityEngine;
 namespace VisualUtils
 {
     /// <summary>
-    /// 平滑轴向旋转控制器 (Smooth Axis Rotator) - 修复版
-    /// 允许物体围绕单个指定轴进行平滑旋转，带有开启/关闭时的减速与加速缓冲。
-    /// 彻底修复停止无效、角度无限二次叠加的 Bug。
+    /// 平滑轴向旋转控制器 (Smooth Axis Rotator) - 终极修复版
+    /// 修复了长时间运行后 SmoothDamp 导致 NaN 无法启动的问题。
+    /// 修复了带旋转关键帧的 Animator 无法彻底停止的问题（强制代码夺权）。
     /// </summary>
     [AddComponentMenu("Transform/Smooth Axis Rotator")]
     public class SmoothAxisRotator : MonoBehaviour
@@ -41,63 +41,28 @@ namespace VisualUtils
 
         private bool isRotating = false;
         private float currentSpeed = 0f;
-        private float speedVelocity = 0f; // Mathf.SmoothDamp 内部使用的速度引用
+        private float speedVelocity = 0f;
 
-        // C# 内部独立维护的累计旋转角度
         private float accumulatedAngle = 0f;
 
+        // 【新增】用于记录物体最开始始的旋转状态，用于强制覆盖动画师的关键帧
+        private Quaternion initialLocalRotation;
+
         #region 公开属性 (Properties)
-        /// <summary>
-        /// 当前是否处于开启旋转状态（注意：关闭过程中由于缓冲存在，可能仍在减速旋转）
-        /// </summary>
         public bool IsRotating => isRotating;
-
-        /// <summary>
-        /// 当前旋转速度是否已完全归零
-        /// </summary>
         public bool IsFullyStopped => Mathf.Approximately(currentSpeed, 0f) && !isRotating;
-
-        /// <summary>
-        /// 目标旋转速度（度/秒）
-        /// </summary>
-        public float TargetSpeed
-        {
-            get => targetSpeed;
-            set => targetSpeed = value;
-        }
-
-        /// <summary>
-        /// 当前旋转轴
-        /// </summary>
-        public RotationAxis Axis
-        {
-            get => axis;
-            set => axis = value;
-        }
-
-        /// <summary>
-        /// 当前旋转参考空间 (Self / World)
-        /// </summary>
-        public Space RotationSpace
-        {
-            get => space;
-            set => space = value;
-        }
-
-        /// <summary>
-        /// 获取当前独立累加的旋转角度（度）
-        /// </summary>
+        public float TargetSpeed { get => targetSpeed; set => targetSpeed = value; }
+        public RotationAxis Axis { get => axis; set => axis = value; }
+        public Space RotationSpace { get => space; set => space = value; }
         public float AccumulatedAngle => accumulatedAngle;
-
-        /// <summary>
-        /// 获取当前平滑插值后的实际旋转速度（度/秒）
-        /// </summary>
         public float CurrentSpeed => currentSpeed;
         #endregion
 
         private void Awake()
         {
             isRotating = rotateOnStart;
+            // 【核心修复 2】在动画器开始作妖之前，记录下物体最干净的初始局部旋转
+            initialLocalRotation = transform.localRotation;
         }
 
         private void OnEnable()
@@ -108,18 +73,21 @@ namespace VisualUtils
             }
         }
 
-        /// <summary>
-        /// 使用 LateUpdate 确保在 Animator 评估写入之后执行
-        /// </summary>
         private void LateUpdate()
         {
-            // 1. 确定当前帧期望的目标速度（开启为 targetSpeed，关闭为 0）
             float desiredSpeed = isRotating ? targetSpeed : 0f;
 
-            // 2. 使用 SmoothDamp 平滑过渡到期望速度，实现加速和减速的缓冲效果
-            currentSpeed = Mathf.SmoothDamp(currentSpeed, desiredSpeed, ref speedVelocity, smoothTime);
+            // 【核心修复 1】防 NaN 溢出机制。当处于停止状态且速度已经极小时，直接掐断，防止无限逼近导致的浮点崩溃
+            if (!isRotating && Mathf.Abs(currentSpeed) < 0.001f)
+            {
+                currentSpeed = 0f;
+                speedVelocity = 0f;
+            }
+            else
+            {
+                currentSpeed = Mathf.SmoothDamp(currentSpeed, desiredSpeed, ref speedVelocity, smoothTime);
+            }
 
-            // 3. 计算当帧旋转增量 (Delta Angle)
             float deltaAngle = currentSpeed * Time.deltaTime;
 
             if (Mathf.Abs(deltaAngle) > 0.00001f)
@@ -128,79 +96,42 @@ namespace VisualUtils
                 accumulatedAngle %= 360f;
             }
 
-            // 4. 执行旋转应用
             if (animatorOverridesRotation)
             {
-                // 模式 A：Animator 每一帧都重置了 localRotation 的情况
-                // 使用累计角度总值作用于 Animator 当帧重置后的 transform 上
-                if (!Mathf.Approximately(accumulatedAngle, 0f))
+                // 模式 A：强制代码夺权模式
+                // 无论 Animator 这一帧把物体转成了什么鬼样子，我们都直接用 initialLocalRotation 把它重置回去！
+
+                if (space == Space.Self)
                 {
                     Quaternion totalRotation = Quaternion.AngleAxis(accumulatedAngle, GetAxisVector(axis));
-                    if (space == Space.Self)
-                    {
-                        transform.localRotation = transform.localRotation * totalRotation;
-                    }
-                    else
-                    {
-                        transform.rotation = totalRotation * transform.rotation;
-                    }
+                    transform.localRotation = initialLocalRotation * totalRotation;
+                }
+                else
+                {
+                    // 如果是世界坐标系，先重置回初始干净状态，再叠加世界旋转
+                    transform.localRotation = initialLocalRotation;
+                    transform.Rotate(GetAxisVector(axis), accumulatedAngle, Space.World);
                 }
             }
             else
             {
-                // 模式 B（通用推荐）：基于当帧增量 (deltaAngle) 进行旋转
-                // 当 currentSpeed 为 0 时，deltaAngle 为 0，物体精准停止在当前角度！
+                // 模式 B：常规增量模式
                 if (Mathf.Abs(deltaAngle) > 0.00001f)
                 {
                     Vector3 axisVector = GetAxisVector(axis);
-                    if (space == Space.Self)
-                    {
-                        transform.Rotate(axisVector, deltaAngle, Space.Self);
-                    }
-                    else
-                    {
-                        transform.Rotate(axisVector, deltaAngle, Space.World);
-                    }
+                    transform.Rotate(axisVector, deltaAngle, space);
                 }
             }
         }
 
-        /// <summary>
-        /// 开启旋转（带平滑加速缓冲）
-        /// </summary>
-        public void StartRotation()
-        {
-            isRotating = true;
-        }
+        public void StartRotation() { isRotating = true; }
 
-        /// <summary>
-        /// 关闭旋转（带平滑减速缓冲）
-        /// </summary>
-        public void StopRotation()
-        {
-            isRotating = false;
-        }
+        public void StopRotation() { isRotating = false; }
 
-        /// <summary>
-        /// 切换旋转状态（开启 -> 关闭 / 关闭 -> 开启）
-        /// </summary>
-        public void ToggleRotation()
-        {
-            isRotating = !isRotating;
-        }
+        public void ToggleRotation() { isRotating = !isRotating; }
 
-        /// <summary>
-        /// 设置旋转状态
-        /// </summary>
-        /// <param name="active">True 为开启，False 为关闭</param>
-        public void SetRotating(bool active)
-        {
-            isRotating = active;
-        }
+        public void SetRotating(bool active) { isRotating = active; }
 
-        /// <summary>
-        /// 立即停止旋转（无缓冲，瞬间归零速度）
-        /// </summary>
         public void StopImmediately()
         {
             isRotating = false;
@@ -208,38 +139,18 @@ namespace VisualUtils
             speedVelocity = 0f;
         }
 
-        /// <summary>
-        /// 重置累积的旋转角度
-        /// </summary>
-        public void ResetAccumulatedAngle()
-        {
-            accumulatedAngle = 0f;
-        }
+        public void ResetAccumulatedAngle() { accumulatedAngle = 0f; }
 
-        /// <summary>
-        /// 设置目标旋转速度（度/秒）
-        /// </summary>
-        /// <param name="speed">新的目标旋转速度（度/秒）</param>
-        public void SetTargetSpeed(float speed)
-        {
-            targetSpeed = speed;
-        }
+        public void SetTargetSpeed(float speed) { targetSpeed = speed; }
 
-        /// <summary>
-        /// 根据枚举类型获取对应的三维方向向量
-        /// </summary>
         private Vector3 GetAxisVector(RotationAxis selectedAxis)
         {
             switch (selectedAxis)
             {
-                case RotationAxis.X:
-                    return Vector3.right;
-                case RotationAxis.Y:
-                    return Vector3.up;
-                case RotationAxis.Z:
-                    return Vector3.forward;
-                default:
-                    return Vector3.up;
+                case RotationAxis.X: return Vector3.right;
+                case RotationAxis.Y: return Vector3.up;
+                case RotationAxis.Z: return Vector3.forward;
+                default: return Vector3.up;
             }
         }
     }
