@@ -16169,7 +16169,7 @@ MonoBehaviour:
         m_PersistentCalls:
           m_Calls: []
     - button: {fileID: 828658134}
-      enableAnimation: 1
+      enableAnimation: 0
       targetAnimator: {fileID: 1218822822}
       animStateName: end_B
       animationClip: {fileID: 1827226128182048838, guid: 848d83fc6db28e046bbd332692acea40, type: 3}
@@ -17867,7 +17867,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 217573868}
-  m_LocalEulerAnglesHint: {x: 0, y: 52.78, z: 0}
+  m_LocalEulerAnglesHint: {x: 1.6053854e-14, y: 126.06542, z: 5.2263496e-15}
 --- !u!23 &665966858
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -28352,7 +28352,7 @@ Transform:
   m_Children:
   - {fileID: 1925980094}
   m_Father: {fileID: 8796129964583171774}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 1.7755305e-14, z: 0}
 --- !u!1 &1294266166
 GameObject:
   m_ObjectHideFlags: 0
@@ -41268,7 +41268,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   axis: 1
-  targetSpeed: -1000
+  targetSpeed: -1500
   space: 1
   smoothTime: 0.5
   animatorOverridesRotation: 1
