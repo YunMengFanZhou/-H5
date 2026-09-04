@@ -17937,7 +17937,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   axis: 1
-  targetSpeed: 3000
+  targetSpeed: -1500
   space: 1
   smoothTime: 0.5
   animatorOverridesRotation: 1
@@ -18235,7 +18235,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3714645404883211284, guid: fc2610d39ff006343a5c743abc0adba1, type: 3}
       propertyPath: m_IsActive
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 4138897899001798273, guid: fc2610d39ff006343a5c743abc0adba1, type: 3}
       propertyPath: m_Sprite
@@ -18255,7 +18255,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5171652500074666890, guid: fc2610d39ff006343a5c743abc0adba1, type: 3}
       propertyPath: m_IsActive
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 6912930232743197300, guid: fc2610d39ff006343a5c743abc0adba1, type: 3}
       propertyPath: m_Sprite
@@ -18267,11 +18267,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7585745750152577152, guid: fc2610d39ff006343a5c743abc0adba1, type: 3}
       propertyPath: m_IsActive
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 8263282334963526683, guid: fc2610d39ff006343a5c743abc0adba1, type: 3}
       propertyPath: m_IsActive
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 8320124028310195357, guid: fc2610d39ff006343a5c743abc0adba1, type: 3}
       propertyPath: m_LocalPosition.x
@@ -26658,7 +26658,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   axis: 1
-  targetSpeed: -1440
+  targetSpeed: -800
   space: 1
   smoothTime: 0.5
   animatorOverridesRotation: 1
@@ -26925,7 +26925,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   axis: 1
-  targetSpeed: -1440
+  targetSpeed: -600
   space: 1
   smoothTime: 0.5
   animatorOverridesRotation: 1
@@ -26943,7 +26943,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   axis: 1
-  targetSpeed: -2160
+  targetSpeed: -1000
   space: 1
   smoothTime: 0.5
   animatorOverridesRotation: 1
@@ -26961,7 +26961,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   axis: 1
-  targetSpeed: -3600
+  targetSpeed: -600
   space: 1
   smoothTime: 0.5
   animatorOverridesRotation: 1
@@ -26979,7 +26979,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   axis: 1
-  targetSpeed: -4320
+  targetSpeed: -2000
   space: 1
   smoothTime: 0.5
   animatorOverridesRotation: 1
@@ -26997,7 +26997,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   axis: 1
-  targetSpeed: -2880
+  targetSpeed: -2800
   space: 1
   smoothTime: 0.5
   animatorOverridesRotation: 1
@@ -37783,7 +37783,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   axis: 1
-  targetSpeed: -2880
+  targetSpeed: -1500
   space: 1
   smoothTime: 0.5
   animatorOverridesRotation: 1
@@ -41268,7 +41268,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   axis: 1
-  targetSpeed: -2160
+  targetSpeed: -1000
   space: 1
   smoothTime: 0.5
   animatorOverridesRotation: 1
@@ -41455,7 +41455,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   axis: 1
-  targetSpeed: -3600
+  targetSpeed: -600
   space: 1
   smoothTime: 0.5
   animatorOverridesRotation: 1
@@ -42384,7 +42384,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   axis: 1
-  targetSpeed: -4320
+  targetSpeed: -2000
   space: 1
   smoothTime: 0.5
   animatorOverridesRotation: 1
@@ -44169,7 +44169,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   axis: 1
-  targetSpeed: -1440
+  targetSpeed: -800
   space: 1
   smoothTime: 0.5
   animatorOverridesRotation: 1
@@ -47602,7 +47602,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   axis: 1
-  targetSpeed: -1440
+  targetSpeed: -600
   space: 1
   smoothTime: 0.5
   animatorOverridesRotation: 1
@@ -50275,7 +50275,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   axis: 1
-  targetSpeed: 3000
+  targetSpeed: -1500
   space: 1
   smoothTime: 0.5
   animatorOverridesRotation: 1
@@ -50477,7 +50477,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   axis: 1
-  targetSpeed: -2880
+  targetSpeed: -1500
   space: 1
   smoothTime: 0.5
   animatorOverridesRotation: 1
