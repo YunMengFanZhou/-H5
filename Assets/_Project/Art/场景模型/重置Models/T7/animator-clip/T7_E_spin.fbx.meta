@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: eb9e9411edc08c6498eea109c7f7aa63
+guid: 8fde49f28aac60842a4e8fc0c2cbb63e
 ModelImporter:
   serializedVersion: 22200
   internalIDToNameTable: []
@@ -34,8 +34,8 @@ ModelImporter:
       name: Take 001
       takeName: Take 001
       internalID: 1827226128182048838
-      firstFrame: 0
-      lastFrame: 60
+      firstFrame: 2000.9999
+      lastFrame: 2100
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
