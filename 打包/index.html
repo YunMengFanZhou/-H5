@@ -503,7 +503,7 @@
 
       /* ============ Unity 配置参数 ============ */
       var buildUrl = "Build";
-      var loaderUrl = buildUrl + "/688X387.loader.js";
+      var loaderUrl = buildUrl + "/打包.loader.js";
 
       // 拦截未编译的 Web 预览，避免报错抛出 SyntaxError 或 404
       var isUncompiled = loaderUrl.indexOf("LOADER_FILENAME") !== -1;
@@ -515,13 +515,13 @@
       }
 
       var config = {
-        dataUrl: buildUrl + "/688X387.data.unityweb",
-        frameworkUrl: buildUrl + "/688X387.framework.js.unityweb",
-        codeUrl: buildUrl + "/688X387.wasm.unityweb",
+        dataUrl: buildUrl + "/打包.data.unityweb",
+        frameworkUrl: buildUrl + "/打包.framework.js.unityweb",
+        codeUrl: buildUrl + "/打包.wasm.unityweb",
         streamingAssetsUrl: "StreamingAssets",
         companyName: "DefaultCompany",
         productName: "仿数控编程交互H5",
-        productVersion: "0.1",
+        productVersion: "1.0",
         devicePixelRatio: currentDPR(),
         showBanner: function (msg, type) {
           if (type === "error") { console.error("[Unity] " + msg); showToast(msg); }

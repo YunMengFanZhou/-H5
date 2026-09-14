@@ -268,7 +268,7 @@ AnimatorState:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: T0_F
-  m_Speed: 1
+  m_Speed: 10
   m_CycleOffset: 0
   m_Transitions: []
   m_StateMachineBehaviours: []
@@ -686,7 +686,7 @@ AnimatorState:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: T0_I
-  m_Speed: 1
+  m_Speed: 10
   m_CycleOffset: 0
   m_Transitions: []
   m_StateMachineBehaviours: []
@@ -979,46 +979,46 @@ AnimatorStateMachine:
     m_Position: {x: 140, y: 400, z: 0}
   - serializedVersion: 1
     m_State: {fileID: 7403705557915344037}
-    m_Position: {x: 140, y: 460, z: 0}
+    m_Position: {x: 140, y: 450, z: 0}
   - serializedVersion: 1
     m_State: {fileID: -7083150362449340672}
-    m_Position: {x: 140, y: 520, z: 0}
+    m_Position: {x: 140, y: 500, z: 0}
   - serializedVersion: 1
     m_State: {fileID: -1831885222520348189}
-    m_Position: {x: 140, y: 580, z: 0}
+    m_Position: {x: 140, y: 550, z: 0}
   - serializedVersion: 1
     m_State: {fileID: -394970550374947395}
-    m_Position: {x: 140, y: 640, z: 0}
+    m_Position: {x: 140, y: 600, z: 0}
   - serializedVersion: 1
     m_State: {fileID: -3390812738485278169}
-    m_Position: {x: 140, y: 700, z: 0}
+    m_Position: {x: 140, y: 650, z: 0}
   - serializedVersion: 1
     m_State: {fileID: 4461283802122553018}
-    m_Position: {x: 140, y: 760, z: 0}
+    m_Position: {x: 140, y: 700, z: 0}
   - serializedVersion: 1
     m_State: {fileID: 7965684032766832204}
-    m_Position: {x: 140, y: 820, z: 0}
+    m_Position: {x: 140, y: 760, z: 0}
   - serializedVersion: 1
     m_State: {fileID: 2688598450406996714}
-    m_Position: {x: 140, y: 890, z: 0}
+    m_Position: {x: 140, y: 820, z: 0}
   - serializedVersion: 1
     m_State: {fileID: 474714063877676157}
-    m_Position: {x: 140, y: 960, z: 0}
+    m_Position: {x: 140, y: 880, z: 0}
   - serializedVersion: 1
     m_State: {fileID: 7734187717387942582}
-    m_Position: {x: 140, y: 1040, z: 0}
+    m_Position: {x: 140, y: 940, z: 0}
   - serializedVersion: 1
     m_State: {fileID: -2333951259274913668}
-    m_Position: {x: 140, y: 1110, z: 0}
+    m_Position: {x: 140, y: 1000, z: 0}
   - serializedVersion: 1
     m_State: {fileID: 6795114566883665655}
-    m_Position: {x: 140, y: 1180, z: 0}
+    m_Position: {x: 140, y: 1070, z: 0}
   - serializedVersion: 1
     m_State: {fileID: 9101846130752021217}
-    m_Position: {x: 140, y: 1260, z: 0}
+    m_Position: {x: 140, y: 1150, z: 0}
   - serializedVersion: 1
     m_State: {fileID: 9165561266101652595}
-    m_Position: {x: 140, y: 1340, z: 0}
+    m_Position: {x: 140, y: 1230, z: 0}
   - serializedVersion: 1
     m_State: {fileID: -5664847840752674466}
     m_Position: {x: -170, y: 220, z: 0}
@@ -1036,13 +1036,13 @@ AnimatorStateMachine:
     m_Position: {x: -170, y: 500, z: 0}
   - serializedVersion: 1
     m_State: {fileID: 4144276221160116572}
-    m_Position: {x: -170, y: 560, z: 0}
+    m_Position: {x: -170, y: 570, z: 0}
   - serializedVersion: 1
     m_State: {fileID: 7261453587023068090}
-    m_Position: {x: -170, y: 630, z: 0}
+    m_Position: {x: -170, y: 640, z: 0}
   - serializedVersion: 1
     m_State: {fileID: 2998071819074200981}
-    m_Position: {x: -170, y: 700, z: 0}
+    m_Position: {x: -170, y: 710, z: 0}
   - serializedVersion: 1
     m_State: {fileID: -1580458381663389349}
     m_Position: {x: -170, y: 780, z: 0}
@@ -1325,7 +1325,7 @@ AnimatorState:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: T0_M
-  m_Speed: 1
+  m_Speed: 10
   m_CycleOffset: 0
   m_Transitions: []
   m_StateMachineBehaviours: []
@@ -1377,7 +1377,7 @@ AnimatorState:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: T0_C
-  m_Speed: 1
+  m_Speed: 10
   m_CycleOffset: 0
   m_Transitions: []
   m_StateMachineBehaviours: []
@@ -2024,7 +2024,7 @@ AnimatorState:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: T0_J
-  m_Speed: 1
+  m_Speed: 10
   m_CycleOffset: 0
   m_Transitions: []
   m_StateMachineBehaviours: []
@@ -2332,7 +2332,7 @@ AnimatorState:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: T0_E
-  m_Speed: 1
+  m_Speed: 10
   m_CycleOffset: 0
   m_Transitions: []
   m_StateMachineBehaviours: []
@@ -2358,7 +2358,7 @@ AnimatorState:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: T0_N
-  m_Speed: 1
+  m_Speed: 10
   m_CycleOffset: 0
   m_Transitions: []
   m_StateMachineBehaviours: []
@@ -2410,7 +2410,7 @@ AnimatorState:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: T0_D
-  m_Speed: 1
+  m_Speed: 10
   m_CycleOffset: 0
   m_Transitions: []
   m_StateMachineBehaviours: []
