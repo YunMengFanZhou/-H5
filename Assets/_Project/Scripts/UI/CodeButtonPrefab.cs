@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
-using System.Collections;
+using UI.SequentialSystem;
 
 /// <summary>
 /// 挂载在代码按钮预制体上，负责响应点击并通知显示控制器更新文本
@@ -18,6 +18,7 @@ public class CodeButtonPrefab : MonoBehaviour
 
     private Button button;
     private ProgramDisplayController displayController;
+    private SequentialButtonManager sequenceOwner;
 
     private void Awake()
     {
@@ -39,8 +40,25 @@ public class CodeButtonPrefab : MonoBehaviour
         // 绑定按钮点击事件
         if (button != null)
         {
-            button.onClick.AddListener(OnButtonClicked);
+            button.onClick.AddListener(HandleButtonClick);
         }
+    }
+
+    // 受序列管理器控制时，由管理器统一执行说明更新；独立按钮仍能直接使用。
+    public void SetSequenceOwner(SequentialButtonManager owner)
+    {
+        sequenceOwner = owner;
+    }
+
+    private void HandleButtonClick()
+    {
+        if (sequenceOwner != null && sequenceOwner.isActiveAndEnabled) return;
+        OnButtonClicked();
+    }
+
+    private void OnDestroy()
+    {
+        if (button != null) button.onClick.RemoveListener(HandleButtonClick);
     }
 
     private void FindController()
@@ -63,6 +81,8 @@ public class CodeButtonPrefab : MonoBehaviour
 
     public void OnButtonClicked()
     {
+        if (string.IsNullOrEmpty(buttonCodeText) && labelTMP != null)
+            buttonCodeText = labelTMP.text;
         if (displayController == null) FindController();
 
         if (displayController != null)

@@ -188,9 +188,30 @@ namespace UI.SequentialSystem
                 {
                     animDuration = Mathf.Max(0f, fallbackAnimDuration);
                 }
+                // 场景中的部分动画状态设有 5/10 倍速度；使用实际播放时长，
+                // 并等待演示图、剖面图两者中较慢的一套。
+                animDuration = Mathf.Max(GetAnimatorDuration(targetAnimator, animStateName, animDuration),
+                    GetAnimatorDuration(secAnimator, secAnimStateName, animDuration));
             }
 
             return Mathf.Max(0.05f, animDuration + extraTransitionDelay);
+        }
+
+        private static float GetAnimatorDuration(Animator animator, string stateName, float fallback)
+        {
+            if (animator == null || !animator.isActiveAndEnabled || animator.runtimeAnimatorController == null)
+                return fallback;
+            var state = animator.GetCurrentAnimatorStateInfo(0);
+            if (!state.IsName(stateName) || state.length <= 0f) return fallback;
+            float speed = Mathf.Abs(animator.speed * state.speed * state.speedMultiplier);
+            // StateInfo.length 已受状态速度影响，不能再按状态速度除一次。
+            // 使用当前原始 Clip 长度计算，避免加速状态被二次缩短。
+            var clips = animator.GetCurrentAnimatorClipInfo(0);
+            float clipLength = 0f;
+            foreach (var clip in clips)
+                if (clip.clip != null) clipLength = Mathf.Max(clipLength, clip.clip.length);
+            if (clipLength > 0f && speed > 0.0001f) return clipLength / speed;
+            return animator.speed > 0.0001f ? state.length / animator.speed : fallback;
         }
     }
 
@@ -417,8 +438,18 @@ namespace UI.SequentialSystem
 
         private Coroutine autoPlayCoroutine;
         private bool isAutoPlaying = false;
+        private int autoPlayVersion;
+        private float remainingStepDuration;
+        private bool sequenceCompletionRaised;
+        private bool isCurrentMainPrepared;
 
         private readonly Dictionary<Button, SequentialButtonVisual> visualCache = new Dictionary<Button, SequentialButtonVisual>();
+        private readonly Dictionary<Button, UnityAction> buttonListeners = new Dictionary<Button, UnityAction>();
+
+        public OperationMode CurrentMode => currentMode;
+        public int CurrentMainIndex => currentMainIndex;
+        public int CurrentSubIndex => currentSubIndex;
+        public bool IsAutoPlaying => isAutoPlaying;
 
         private void Awake()
         {
@@ -428,7 +459,7 @@ namespace UI.SequentialSystem
         private void Start()
         {
             ResetSequence();
-            if (currentMode == OperationMode.AutoRun)
+            if (currentMode == OperationMode.AutoRun && !isAutoPlaying)
             {
                 StartAutoPlay();
             }
@@ -437,6 +468,24 @@ namespace UI.SequentialSystem
         private void OnDisable()
         {
             StopAutoPlay();
+        }
+
+        private void Update()
+        {
+            // 与 Animator 的默认时间一致。切回手动后仍记录正在播放步骤的剩余时间。
+            remainingStepDuration = Mathf.Max(0f, remainingStepDuration - Time.deltaTime);
+        }
+
+        private void OnDestroy()
+        {
+            foreach (var pair in buttonListeners)
+            {
+                if (pair.Key == null) continue;
+                pair.Key.onClick.RemoveListener(pair.Value);
+                if (pair.Key.TryGetComponent<CodeButtonPrefab>(out var codeButton))
+                    codeButton.SetSequenceOwner(null);
+            }
+            buttonListeners.Clear();
         }
 
         /// <summary>
@@ -482,6 +531,11 @@ namespace UI.SequentialSystem
         private void RegisterButton(Button btn, UnityAction clickAction)
         {
             if (btn == null) return;
+            if (buttonListeners.ContainsKey(btn))
+            {
+                Debug.LogWarning($"[SequentialButtonManager] 按钮 '{btn.name}' 被重复配置，请检查工序列表。", this);
+                return;
+            }
 
             if (btn.transform.localScale.sqrMagnitude < 0.001f)
             {
@@ -489,6 +543,9 @@ namespace UI.SequentialSystem
             }
 
             btn.onClick.AddListener(clickAction);
+            buttonListeners.Add(btn, clickAction);
+            if (btn.TryGetComponent<CodeButtonPrefab>(out var codeButton))
+                codeButton.SetSequenceOwner(this);
 
             if (enableScaleFeedback)
             {
@@ -504,7 +561,8 @@ namespace UI.SequentialSystem
 
         public void SetOperationMode(OperationMode mode)
         {
-            if (currentMode == mode && isInitialized) return;
+            if (currentMode == mode && isInitialized &&
+                (mode != OperationMode.AutoRun || isAutoPlaying)) return;
 
             currentMode = mode;
             onModeChanged?.Invoke(currentMode);
@@ -525,13 +583,32 @@ namespace UI.SequentialSystem
 
         public void StartAutoPlay()
         {
+            if (currentMode != OperationMode.AutoRun)
+            {
+                SetOperationMode(OperationMode.AutoRun);
+                return;
+            }
             StopAutoPlay();
+            if (!isActiveAndEnabled || mainButtonGroups.Count == 0)
+            {
+                UpdateAllButtonStates();
+                return;
+            }
+
+            // 末尾再次点击自动运行，从第一工序重新开始。
+            if (currentMainIndex == mainButtonGroups.Count - 1 && isCurrentSubSequenceFinished)
+                ResetSequence();
+
             isAutoPlaying = true;
-            autoPlayCoroutine = StartCoroutine(AutoPlayRoutine());
+            UpdateAllButtonStates();
+            int version = ++autoPlayVersion;
+            var routine = StartCoroutine(AutoPlayRoutine(version));
+            if (IsAutoPlayCurrent(version)) autoPlayCoroutine = routine;
         }
 
         public void StopAutoPlay()
         {
+            autoPlayVersion++;
             if (autoPlayCoroutine != null)
             {
                 StopCoroutine(autoPlayCoroutine);
@@ -543,72 +620,61 @@ namespace UI.SequentialSystem
         /// <summary>
         /// 自动播放协程
         /// </summary>
-        private IEnumerator AutoPlayRoutine()
+        private bool IsAutoPlayCurrent(int version) => isAutoPlaying && version == autoPlayVersion;
+
+        private IEnumerator AutoPlayRoutine(int version)
         {
-            while (isAutoPlaying)
+            while (IsAutoPlayCurrent(version))
             {
-                if (mainButtonGroups.Count == 0) yield break;
+                // 从手动模式接续时，先等当前动作结束，避免立即覆盖尚未结束的动画。
+                while (remainingStepDuration > 0f && IsAutoPlayCurrent(version))
+                    yield return null;
+                if (!IsAutoPlayCurrent(version)) yield break;
 
-                if (currentMainIndex >= mainButtonGroups.Count - 1 && isCurrentSubSequenceFinished)
+                var group = mainButtonGroups[currentMainIndex];
+                if (group == null)
                 {
-                    ResetSequence();
-                    yield return new WaitForSecondsRealtime(0.5f);
+                    Debug.LogError($"[SequentialButtonManager] 工序 {currentMainIndex} 未配置，自动运行已停止。", this);
+                    isAutoPlaying = false;
+                    autoPlayCoroutine = null;
+                    SwitchToManualMode();
+                    yield break;
                 }
 
-                while (currentMainIndex < mainButtonGroups.Count)
+                if (currentSubIndex == -1)
                 {
-                    var group = mainButtonGroups[currentMainIndex];
-
-                    if (currentSubIndex == -1)
-                    {
-                        ExecuteMainButtonStep(currentMainIndex);
-
-                        yield return new WaitForEndOfFrame();
-                        yield return null;
-
-                        TryForceRebuildGroupScrollView(group);
-
-                        yield return new WaitForSecondsRealtime(0.3f);
-                    }
-
-                    if (group.subButtons != null && group.subButtons.Count > 0 && !isCurrentSubSequenceFinished)
-                    {
-                        int nextSubIndex = currentSubIndex + 1;
-                        if (nextSubIndex < group.subButtons.Count)
-                        {
-                            ExecuteSubButtonStep(currentMainIndex, nextSubIndex);
-                            var subConfig = group.subButtons[nextSubIndex];
-
-                            float waitTime = subConfig.GetTotalStepDuration();
-                            yield return new WaitForSecondsRealtime(waitTime);
-                        }
-                    }
-                    else
-                    {
-                        int nextMainIndex = currentMainIndex + 1;
-                        if (nextMainIndex < mainButtonGroups.Count)
-                        {
-                            ExecuteMainButtonStep(nextMainIndex);
-
-                            yield return new WaitForEndOfFrame();
-                            yield return null;
-                            TryForceRebuildGroupScrollView(mainButtonGroups[nextMainIndex]);
-
-                            yield return new WaitForSecondsRealtime(0.5f);
-                        }
-                        else
-                        {
-                            break;
-                        }
-                    }
+                    if (!isCurrentMainPrepared) ExecuteMainButtonStep(currentMainIndex);
+                    yield return null;
+                    if (!IsAutoPlayCurrent(version)) yield break;
+                    TryForceRebuildGroupScrollView(group);
+                    yield return new WaitForSeconds(0.3f);
+                    if (!IsAutoPlayCurrent(version)) yield break;
                 }
 
-                onSequenceCompleted?.Invoke();
-                yield return new WaitForSecondsRealtime(1.0f);
-                break;
+                if (!isCurrentSubSequenceFinished)
+                {
+                    ExecuteSubButtonStep(currentMainIndex, currentSubIndex + 1);
+                    continue;
+                }
+
+                if (currentMainIndex < mainButtonGroups.Count - 1)
+                {
+                    // 下一轮统一执行工序事件与布局更新，避免一工序执行两次。
+                    currentMainIndex++;
+                    currentSubIndex = -1;
+                    isCurrentSubSequenceFinished = false;
+                    isCurrentMainPrepared = false;
+                    continue;
+                }
+
+                // 先清理运行状态再发出完成事件，事件切换模式不会中断清理。
+                isAutoPlaying = false;
+                autoPlayCoroutine = null;
+                CheckOverallCompletion();
+                if (version == autoPlayVersion && currentMode == OperationMode.AutoRun)
+                    SwitchToManualMode();
+                yield break;
             }
-
-            isAutoPlaying = false;
         }
 
         private void TryForceRebuildGroupScrollView(MainButtonGroup group)
@@ -682,11 +748,12 @@ namespace UI.SequentialSystem
 
             currentMainIndex = mainIndex;
             currentSubIndex = -1;
+            remainingStepDuration = 0f;
+            sequenceCompletionRaised = false;
+            isCurrentMainPrepared = false;
 
             var currentGroup = mainButtonGroups[currentMainIndex];
-
-            // 切换主按钮时，强行将第一个子按钮的动画定位并冻结在第 0 帧（第一帧）
-            ApplyFirstSubButtonFirstFrame(currentGroup);
+            if (currentGroup == null) return;
 
             bool hasSub = currentGroup.subButtons != null && currentGroup.subButtons.Count > 0;
             isCurrentSubSequenceFinished = !hasSub;
@@ -703,6 +770,9 @@ namespace UI.SequentialSystem
             }
 
             currentGroup.onMainButtonClicked?.Invoke();
+            // 先完成模型激活和初始化，再采样第一帧，避免对隐藏 Animator 播放。
+            ApplyFirstSubButtonFirstFrame(currentGroup);
+            isCurrentMainPrepared = true;
             onMainButtonChanged?.Invoke(currentMainIndex);
 
             UpdateAllButtonStates();
@@ -718,13 +788,13 @@ namespace UI.SequentialSystem
             var firstSub = group.subButtons[0];
             if (firstSub != null && firstSub.enableAnimation)
             {
-                if (firstSub.targetAnimator != null && !string.IsNullOrEmpty(firstSub.animStateName))
+                if (firstSub.targetAnimator != null && firstSub.targetAnimator.isActiveAndEnabled && !string.IsNullOrEmpty(firstSub.animStateName))
                 {
                     firstSub.targetAnimator.speed = 0f; // 暂停播放
                     firstSub.targetAnimator.Play(firstSub.animStateName, 0, 0f);
                     firstSub.targetAnimator.Update(0f); // 强制刷新并采样第 0 帧姿态
                 }
-                if (firstSub.secAnimator != null && !string.IsNullOrEmpty(firstSub.secAnimStateName))
+                if (firstSub.secAnimator != null && firstSub.secAnimator.isActiveAndEnabled && !string.IsNullOrEmpty(firstSub.secAnimStateName))
                 {
                     firstSub.secAnimator.speed = 0f; // 暂停播放
                     firstSub.secAnimator.Play(firstSub.secAnimStateName, 0, 0f);
@@ -738,12 +808,24 @@ namespace UI.SequentialSystem
             if (mainIndex < 0 || mainIndex >= mainButtonGroups.Count) return;
 
             var currentGroup = mainButtonGroups[mainIndex];
-            if (subIndex < 0 || subIndex >= currentGroup.subButtons.Count) return;
+            if (currentGroup == null || currentGroup.subButtons == null ||
+                subIndex < 0 || subIndex >= currentGroup.subButtons.Count) return;
+
+            var subConfig = currentGroup.subButtons[subIndex];
+            if (subConfig == null)
+            {
+                Debug.LogError($"[SequentialButtonManager] 工序 {mainIndex} 的步骤 {subIndex} 未配置。", this);
+                if (isAutoPlaying) SwitchToManualMode();
+                return;
+            }
+
+            if (currentMainIndex != mainIndex) ExecuteMainButtonStep(mainIndex);
 
             currentMainIndex = mainIndex;
             currentSubIndex = subIndex;
-
-            var subConfig = currentGroup.subButtons[subIndex];
+            isCurrentSubSequenceFinished = subIndex == currentGroup.subButtons.Count - 1;
+            if (mainIndex != mainButtonGroups.Count - 1 || !isCurrentSubSequenceFinished)
+                sequenceCompletionRaised = false;
 
             if (subConfig.button != null)
             {
@@ -755,27 +837,26 @@ namespace UI.SequentialSystem
                 }
             }
 
+            subConfig.onClicked?.Invoke();
+
             if (subConfig.enableAnimation)
             {
-                if (subConfig.targetAnimator != null && !string.IsNullOrEmpty(subConfig.animStateName))
+                if (subConfig.targetAnimator != null && subConfig.targetAnimator.isActiveAndEnabled && !string.IsNullOrEmpty(subConfig.animStateName))
                 {
                     subConfig.targetAnimator.speed = 1f; // 恢复正常播放速度
                     subConfig.targetAnimator.Play(subConfig.animStateName, 0, 0f);
+                    subConfig.targetAnimator.Update(0f);
                 }
-                if (subConfig.secAnimator != null && !string.IsNullOrEmpty(subConfig.secAnimStateName))
+                if (subConfig.secAnimator != null && subConfig.secAnimator.isActiveAndEnabled && !string.IsNullOrEmpty(subConfig.secAnimStateName))
                 {
                     subConfig.secAnimator.speed = 1f; // 恢复正常播放速度
                     subConfig.secAnimator.Play(subConfig.secAnimStateName, 0, 0f);
+                    subConfig.secAnimator.Update(0f);
                 }
             }
 
-            subConfig.onClicked?.Invoke();
+            remainingStepDuration = subConfig.GetTotalStepDuration();
             onSubButtonCompleted?.Invoke(mainIndex, subIndex);
-
-            if (currentSubIndex >= currentGroup.subButtons.Count - 1)
-            {
-                isCurrentSubSequenceFinished = true;
-            }
 
             UpdateAllButtonStates();
         }
@@ -785,6 +866,7 @@ namespace UI.SequentialSystem
         /// </summary>
         public void StopAllSubAnimations()
         {
+            var animators = new HashSet<Animator>();
             foreach (var group in mainButtonGroups)
             {
                 if (group == null || group.subButtons == null) continue;
@@ -792,20 +874,16 @@ namespace UI.SequentialSystem
                 {
                     if (sub == null || !sub.enableAnimation) continue;
 
-                    if (sub.targetAnimator != null && sub.targetAnimator.gameObject.activeInHierarchy)
-                    {
-                        sub.targetAnimator.speed = 1f;
-                        sub.targetAnimator.Rebind();
-                        sub.targetAnimator.Update(0f);
-                    }
-
-                    if (sub.secAnimator != null && sub.secAnimator.gameObject.activeInHierarchy)
-                    {
-                        sub.secAnimator.speed = 1f;
-                        sub.secAnimator.Rebind();
-                        sub.secAnimator.Update(0f);
-                    }
+                    if (sub.targetAnimator != null) animators.Add(sub.targetAnimator);
+                    if (sub.secAnimator != null) animators.Add(sub.secAnimator);
                 }
+            }
+            foreach (var animator in animators)
+            {
+                if (!animator.isActiveAndEnabled || animator.runtimeAnimatorController == null) continue;
+                animator.Rebind();
+                animator.speed = 0f;
+                animator.Update(0f);
             }
         }
 
@@ -816,6 +894,7 @@ namespace UI.SequentialSystem
             if (allowFreeClickInManual)
             {
                 ExecuteMainButtonStep(mainIndex);
+                CheckOverallCompletion();
             }
             else
             {
@@ -834,6 +913,7 @@ namespace UI.SequentialSystem
             if (allowFreeClickInManual)
             {
                 ExecuteSubButtonStep(mainIndex, subIndex);
+                CheckOverallCompletion();
             }
             else
             {
@@ -847,29 +927,56 @@ namespace UI.SequentialSystem
 
         private void CheckOverallCompletion()
         {
-            bool isLastMain = (currentMainIndex == mainButtonGroups.Count - 1);
-            if (isLastMain && isCurrentSubSequenceFinished)
+            bool isLastMain = mainButtonGroups.Count > 0 && (currentMainIndex == mainButtonGroups.Count - 1);
+            if (isLastMain && isCurrentSubSequenceFinished && !sequenceCompletionRaised)
             {
+                sequenceCompletionRaised = true;
                 onSequenceCompleted?.Invoke();
             }
         }
 
         public void ResetSequence()
         {
+            bool resumeAutoPlay = isAutoPlaying;
+            StopAutoPlay();
             if (!isInitialized) InitializeVisualsAndListeners();
 
             currentMainIndex = 0;
             currentSubIndex = -1;
             isCurrentSubSequenceFinished = false;
+            sequenceCompletionRaised = false;
+            remainingStepDuration = 0f;
+            isCurrentMainPrepared = false;
 
-            if (mainButtonGroups.Count > 0)
+            var rotators = new HashSet<VisualUtils.SmoothAxisRotator>();
+            foreach (var group in mainButtonGroups)
             {
-                var firstGroup = mainButtonGroups[0];
-                bool hasSubButtons = firstGroup.subButtons != null && firstGroup.subButtons.Count > 0;
-                isCurrentSubSequenceFinished = !hasSubButtons;
+                if (group?.subButtons == null) continue;
+                foreach (var sub in group.subButtons)
+                {
+                    if (sub == null) continue;
+                    if (sub.targetAnimator != null)
+                        foreach (var rotator in sub.targetAnimator.GetComponentsInChildren<VisualUtils.SmoothAxisRotator>(true))
+                            rotators.Add(rotator);
+                    if (sub.secAnimator != null)
+                        foreach (var rotator in sub.secAnimator.GetComponentsInChildren<VisualUtils.SmoothAxisRotator>(true))
+                            rotators.Add(rotator);
+                }
+            }
+            // 隐藏模型上的 Awake 可能尚未执行，先捕获初始姿态，再重绑定 Animator。
+            foreach (var rotator in rotators) rotator.CaptureInitialRotation();
+            StopAllSubAnimations();
+            foreach (var rotator in rotators) rotator.ResetRotation();
+
+            if (mainButtonGroups.Count > 0 && mainButtonGroups[0] != null)
+            {
+                // 复用第一工序的场景绑定恢复面板和模型，不依赖全场景快照组件。
+                ExecuteMainButtonStep(0);
+                TryForceRebuildGroupScrollView(mainButtonGroups[0]);
             }
 
             UpdateAllButtonStates();
+            if (resumeAutoPlay && currentMode == OperationMode.AutoRun) StartAutoPlay();
         }
 
         private void UpdateAllButtonStates()

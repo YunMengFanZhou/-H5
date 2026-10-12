@@ -108,6 +108,8 @@ public class ProgramDisplayController : MonoBehaviour
         }
         else
         {
+            if (resizeCoroutine != null) StopCoroutine(resizeCoroutine);
+            resizeCoroutine = null;
             frameContainer.sizeDelta = targetSize;
         }
     }
@@ -122,7 +124,7 @@ public class ProgramDisplayController : MonoBehaviour
 
         while (elapsed < animationDuration)
         {
-            elapsed += Time.deltaTime;
+            elapsed += Time.unscaledDeltaTime;
             float t = Mathf.SmoothStep(0f, 1f, elapsed / animationDuration);
             frameContainer.sizeDelta = Vector2.Lerp(startSize, targetSize, t);
             yield return null;

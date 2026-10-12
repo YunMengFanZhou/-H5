@@ -47,6 +47,7 @@ namespace VisualUtils
 
         // 【新增】用于记录物体最开始始的旋转状态，用于强制覆盖动画师的关键帧
         private Quaternion initialLocalRotation;
+        private bool hasInitialRotation;
 
         #region 公开属性 (Properties)
         public bool IsRotating => isRotating;
@@ -62,7 +63,7 @@ namespace VisualUtils
         {
             isRotating = rotateOnStart;
             // 【核心修复 2】在动画器开始作妖之前，记录下物体最干净的初始局部旋转
-            initialLocalRotation = transform.localRotation;
+            CaptureInitialRotation();
         }
 
         private void OnEnable()
@@ -140,6 +141,21 @@ namespace VisualUtils
         }
 
         public void ResetAccumulatedAngle() { accumulatedAngle = 0f; }
+
+        public void ResetRotation()
+        {
+            CaptureInitialRotation();
+            StopImmediately();
+            accumulatedAngle = 0f;
+            transform.localRotation = initialLocalRotation;
+        }
+
+        public void CaptureInitialRotation()
+        {
+            if (hasInitialRotation) return;
+            initialLocalRotation = transform.localRotation;
+            hasInitialRotation = true;
+        }
 
         public void SetTargetSpeed(float speed) { targetSpeed = speed; }
 

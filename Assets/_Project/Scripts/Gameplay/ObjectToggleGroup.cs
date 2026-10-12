@@ -36,6 +36,9 @@ public class ObjectToggleGroup : MonoBehaviour
     [SerializeField]
     private int defaultSelectedIndex = 0;
 
+    private readonly Dictionary<Button, UnityEngine.Events.UnityAction> listeners =
+        new Dictionary<Button, UnityEngine.Events.UnityAction>();
+
     private void Start()
     {
         // 动态为每个配置好的按钮绑定点击监听器
@@ -43,9 +46,14 @@ public class ObjectToggleGroup : MonoBehaviour
         {
             int index = i; // 闭包变量捕获，确保 lambda 表达式绑定正确的索引
 
+            if (togglePairs[index] == null) continue;
             if (togglePairs[index].button != null)
             {
-                togglePairs[index].button.onClick.AddListener(() => OnButtonClicked(index));
+                var button = togglePairs[index].button;
+                if (listeners.ContainsKey(button)) continue;
+                UnityEngine.Events.UnityAction listener = () => OnButtonClicked(index);
+                listeners.Add(button, listener);
+                button.onClick.AddListener(listener);
             }
             else
             {
@@ -77,7 +85,7 @@ public class ObjectToggleGroup : MonoBehaviour
     {
         for (int i = 0; i < togglePairs.Count; i++)
         {
-            GameObject target = togglePairs[i].targetObject;
+            GameObject target = togglePairs[i]?.targetObject;
 
             if (target != null)
             {
@@ -104,7 +112,7 @@ public class ObjectToggleGroup : MonoBehaviour
     {
         for (int i = 0; i < togglePairs.Count; i++)
         {
-            if (togglePairs[i].targetObject == target)
+            if (togglePairs[i] != null && togglePairs[i].targetObject == target)
             {
                 SelectIndex(i);
                 return;
@@ -115,12 +123,10 @@ public class ObjectToggleGroup : MonoBehaviour
     private void OnDestroy()
     {
         // 移除注册的监听事件，防止对象销毁后的空引用警告
-        for (int i = 0; i < togglePairs.Count; i++)
+        foreach (var pair in listeners)
         {
-            if (togglePairs[i].button != null)
-            {
-                togglePairs[i].button.onClick.RemoveAllListeners();
-            }
+            if (pair.Key != null) pair.Key.onClick.RemoveListener(pair.Value);
         }
+        listeners.Clear();
     }
 }
