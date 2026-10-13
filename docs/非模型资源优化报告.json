@@ -1,0 +1,16 @@
+{
+    "passed": true,
+    "characters": 258,
+    "sceneTexts": 119,
+    "prefabTexts": 1,
+    "disabledTextRaycasts": 0,
+    "changes": [
+        "保留原始字形：Noto 1024×1024，Source Han 2048×2048，静态字集 258 字符。",
+        "关闭 0 个按钮文字的重复射线检测，保留按钮背景的点击区域。",
+        "Assets/_Project/Art/UI/重置/UI2.png：WebGL 最大尺寸 2048",
+        "Assets/_Project/Art/UI/UI1.png：WebGL 最大尺寸 1024",
+        "Assets/_Project/Art/Textures/01_brasschaat_park_bushes.hdr：WebGL 最大尺寸 1024",
+        "演示图：上限 1280×720，按 UI 面积动态分配，隐藏时暂停相机。",
+        "剖面图：上限 640×360，按 UI 面积动态分配，隐藏时暂停相机。"
+    ]
+}

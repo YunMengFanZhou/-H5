@@ -27,6 +27,7 @@ public class SafeAreaFitter : MonoBehaviour
     private RectTransform _rect;
     private Rect _lastSafe;
     private Vector2Int _lastScreen;
+    private bool _pending = true;
 
     void OnEnable()
     {
@@ -36,7 +37,7 @@ public class SafeAreaFitter : MonoBehaviour
 
     void Update()
     {
-        if (Screen.safeArea != _lastSafe ||
+        if (_pending || Screen.safeArea != _lastSafe ||
             Screen.width != _lastScreen.x ||
             Screen.height != _lastScreen.y)
         {
@@ -46,25 +47,34 @@ public class SafeAreaFitter : MonoBehaviour
 
     void Refresh()
     {
-        _lastSafe = Screen.safeArea;
-        _lastScreen = new Vector2Int(Screen.width, Screen.height);
-
+        _pending = true;
+        int width = Screen.width;
+        int height = Screen.height;
+        if (width <= 0 || height <= 0) return;
         Rect safe = Screen.safeArea;
+        if (!UIAdaptationMath.IsPositiveSize(safe.size) ||
+            !UIAdaptationMath.IsFinite(safe.xMin) || !UIAdaptationMath.IsFinite(safe.yMin) ||
+            !UIAdaptationMath.IsFinite(safe.xMax) || !UIAdaptationMath.IsFinite(safe.yMax)) return;
 
         // 把像素坐标的安全区转成 0~1 的锚点比例
         Vector2 anchorMin = safe.position;
         Vector2 anchorMax = safe.position + safe.size;
-        anchorMin.x /= Screen.width;
-        anchorMin.y /= Screen.height;
-        anchorMax.x /= Screen.width;
-        anchorMax.y /= Screen.height;
+        anchorMin.x = Mathf.Clamp01(anchorMin.x / width);
+        anchorMin.y = Mathf.Clamp01(anchorMin.y / height);
+        anchorMax.x = Mathf.Clamp01(anchorMax.x / width);
+        anchorMax.y = Mathf.Clamp01(anchorMax.y / height);
+        if (anchorMax.x <= anchorMin.x || anchorMax.y <= anchorMin.y) return;
 
         if (!applyLeftRight) { anchorMin.x = 0f; anchorMax.x = 1f; }
         if (!applyTopBottom) { anchorMin.y = 0f; anchorMax.y = 1f; }
 
         _rect.anchorMin = anchorMin;
         _rect.anchorMax = anchorMax;
-        _rect.offsetMin = Vector2.zero;
-        _rect.offsetMax = Vector2.zero;
+        // offset setter 会读取旧尺寸，旧值若已是 NaN 则无法恢复。直接覆盖底层值。
+        _rect.sizeDelta = Vector2.zero;
+        _rect.anchoredPosition3D = Vector3.zero;
+        _lastSafe = safe;
+        _lastScreen = new Vector2Int(width, height);
+        _pending = false;
     }
 }

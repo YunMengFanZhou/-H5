@@ -28,6 +28,8 @@ public class BackgroundCoverFitter : MonoBehaviour
     private RectTransform _rect;
     private RectTransform _parent;
     private Vector2 _lastParentSize;
+    private Vector2 _lastSourceSize;
+    private bool _pending = true;
 
     void OnEnable()
     {
@@ -39,8 +41,11 @@ public class BackgroundCoverFitter : MonoBehaviour
 
     void Update()
     {
-        if (_parent == null) _parent = _rect.parent as RectTransform;
-        if (_parent != null && _parent.rect.size != _lastParentSize)
+        var parent = _rect.parent as RectTransform;
+        if (parent != _parent) { _parent = parent; _pending = true; }
+        TryReadSource();
+        if (_pending || sourceSize != _lastSourceSize ||
+            (_parent != null && _parent.rect.size != _lastParentSize))
             Fit();
     }
 
@@ -63,32 +68,30 @@ public class BackgroundCoverFitter : MonoBehaviour
     /// <summary>重新计算铺满尺寸</summary>
     public void Fit()
     {
+        _pending = true;
+        if (_rect == null) _rect = GetComponent<RectTransform>();
+        _parent = _rect.parent as RectTransform;
         if (_parent == null) return;
-        _lastParentSize = _parent.rect.size;
+        TryReadSource();
+        Vector2 parentSize = _parent.rect.size;
+        if (!UIAdaptationMath.IsPositiveSize(parentSize) ||
+            !UIAdaptationMath.IsPositiveSize(sourceSize)) return;
+
+        // 用 double 完成中间计算，避免极端比例在 float 除法中溢出。
+        double scale = System.Math.Max((double)parentSize.x / sourceSize.x,
+                                       (double)parentSize.y / sourceSize.y);
+        Vector2 targetSize = new Vector2((float)(sourceSize.x * scale),
+                                         (float)(sourceSize.y * scale));
+        if (!UIAdaptationMath.IsPositiveSize(targetSize)) return;
 
         // 居中
         _rect.anchorMin = new Vector2(0.5f, 0.5f);
         _rect.anchorMax = new Vector2(0.5f, 0.5f);
         _rect.pivot     = new Vector2(0.5f, 0.5f);
-        _rect.anchoredPosition = Vector2.zero;
-
-        float parentAspect = _lastParentSize.x / _lastParentSize.y;
-        float srcAspect    = sourceSize.x / sourceSize.y;
-
-        float w, h;
-        if (parentAspect >= srcAspect)
-        {
-            // 容器更宽 → 以宽为准铺满，高度溢出被裁
-            w = _lastParentSize.x;
-            h = w / srcAspect;
-        }
-        else
-        {
-            // 容器更高 → 以高为准铺满，宽度溢出被裁
-            h = _lastParentSize.y;
-            w = h * srcAspect;
-        }
-
-        _rect.sizeDelta = new Vector2(w, h);
+        _rect.anchoredPosition3D = Vector3.zero;
+        _rect.sizeDelta = targetSize;
+        _lastParentSize = parentSize;
+        _lastSourceSize = sourceSize;
+        _pending = false;
     }
 }

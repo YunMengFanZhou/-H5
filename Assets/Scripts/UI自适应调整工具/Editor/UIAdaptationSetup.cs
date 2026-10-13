@@ -70,14 +70,14 @@ public class UIAdaptationSetup : EditorWindow
     public static (Canvas canvas, RectTransform background, RectTransform safeArea) EnsureAdaptiveStructure(Vector2 reference)
     {
         // EventSystem
-        if (Object.FindObjectOfType<EventSystem>() == null)
+        if (Object.FindFirstObjectByType<EventSystem>() == null)
         {
             var es = new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
             Undo.RegisterCreatedObjectUndo(es, "Create EventSystem");
         }
 
         // Canvas
-        var canvas = Object.FindObjectOfType<Canvas>();
+        var canvas = Object.FindFirstObjectByType<Canvas>();
         if (canvas == null)
         {
             var go = new GameObject("Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
@@ -92,7 +92,8 @@ public class UIAdaptationSetup : EditorWindow
         var ada = canvas.GetComponent<AdaptiveCanvasScaler>();
         if (ada == null) ada = Undo.AddComponent<AdaptiveCanvasScaler>(canvas.gameObject);
         Undo.RecordObject(ada, "Configure AdaptiveCanvasScaler");
-        ada.referenceResolution = reference;
+        ada.referenceResolution = UIAdaptationMath.SanitizeReference(reference);
+        ada.Apply();
 
         // Background（适配容器外层、最底层）
         var background = FindChild(canvas.transform, "Background");

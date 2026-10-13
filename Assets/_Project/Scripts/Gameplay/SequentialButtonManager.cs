@@ -204,6 +204,9 @@ namespace UI.SequentialSystem
             var state = animator.GetCurrentAnimatorStateInfo(0);
             if (!state.IsName(stateName) || state.length <= 0f) return fallback;
             float speed = Mathf.Abs(animator.speed * state.speed * state.speedMultiplier);
+            // 零速度状态用于保持静态剖面姿态，其 StateInfo.length 可能为 Infinity。
+            // 使用配置时长，避免自动流程进入无限等待。
+            if (speed <= 0.0001f) return fallback;
             // StateInfo.length 已受状态速度影响，不能再按状态速度除一次。
             // 使用当前原始 Clip 长度计算，避免加速状态被二次缩短。
             var clips = animator.GetCurrentAnimatorClipInfo(0);
@@ -211,6 +214,7 @@ namespace UI.SequentialSystem
             foreach (var clip in clips)
                 if (clip.clip != null) clipLength = Mathf.Max(clipLength, clip.clip.length);
             if (clipLength > 0f && speed > 0.0001f) return clipLength / speed;
+            if (float.IsInfinity(state.length) || float.IsNaN(state.length)) return fallback;
             return animator.speed > 0.0001f ? state.length / animator.speed : fallback;
         }
     }

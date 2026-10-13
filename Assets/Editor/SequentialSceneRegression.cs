@@ -7,6 +7,7 @@ using System.Reflection;
 using TMPro;
 using UI.SequentialSystem;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -16,11 +17,13 @@ public static class SequentialSceneRegression
 {
     private const string PendingKey = "SequentialSceneRegression.Pending";
     private const string ScenePath = "Assets/_Project/Scenes/SampleScene.unity";
+    private const string BatchKey = "SequentialSceneRegression.Batch";
     private static readonly string ReportPath = Path.GetFullPath("Temp/SequentialSceneRegression.json");
     private static IEnumerator checks;
     private static Report report;
     private static double deadline;
     private static float originalTimeScale;
+    private static float originalMaximumDeltaTime;
 
     [Serializable]
     private class Report
@@ -47,6 +50,15 @@ public static class SequentialSceneRegression
         EditorApplication.EnterPlaymode();
     }
 
+    // 隔离项目中的命令行检查，完成后通过退出码报告结果。
+    public static void RunBatch()
+    {
+        if (!Application.isBatchMode) throw new InvalidOperationException("此入口仅用于命令行检查。");
+        EditorSceneManager.OpenScene(ScenePath);
+        SessionState.SetBool(BatchKey, true);
+        Run();
+    }
+
     // 自动化验证可创建此一次性标记并刷新脚本；普通编译不会启动检查。
     [UnityEditor.Callbacks.DidReloadScripts]
     private static void RunRequestedCheck()
@@ -64,6 +76,9 @@ public static class SequentialSceneRegression
             SessionState.SetBool(PendingKey, false);
             report = new Report();
             originalTimeScale = Time.timeScale;
+            originalMaximumDeltaTime = Time.maximumDeltaTime;
+            // 后台批量检查的帧间隔更长，避免默认时间步上限抵消测试加速。
+            if (Application.isBatchMode) Time.maximumDeltaTime = 2f;
             deadline = EditorApplication.timeSinceStartup + 240;
             Application.logMessageReceived += CaptureError;
             checks = CheckScene();
@@ -71,6 +86,11 @@ public static class SequentialSceneRegression
         }
         else if (state == PlayModeStateChange.ExitingPlayMode && checks != null)
             Finish(new InvalidOperationException("回归检查被提前停止。"));
+        else if (state == PlayModeStateChange.EnteredEditMode && SessionState.GetBool(BatchKey, false))
+        {
+            SessionState.SetBool(BatchKey, false);
+            EditorApplication.Exit(SessionState.GetInt(BatchKey + ".ExitCode", 1));
+        }
     }
 
     private static void CaptureError(string message, string trace, LogType type)
@@ -83,6 +103,7 @@ public static class SequentialSceneRegression
     {
         try
         {
+            if (Application.isBatchMode) EditorApplication.QueuePlayerLoopUpdate();
             if (EditorApplication.timeSinceStartup > deadline) throw new TimeoutException("场景回归超时。");
             if (!checks.MoveNext()) Finish(null);
         }
@@ -96,8 +117,15 @@ public static class SequentialSceneRegression
         checks = null;
         if (error != null) report.errors.Add(error.ToString());
         report.passed = report.errors.Count == 0;
+        SessionState.SetInt(BatchKey + ".ExitCode", report.passed ? 0 : 1);
         Time.timeScale = originalTimeScale;
+        Time.maximumDeltaTime = originalMaximumDeltaTime;
         File.WriteAllText(ReportPath, JsonUtility.ToJson(report, true));
+        if (Application.isBatchMode)
+        {
+            Directory.CreateDirectory("Builds");
+            File.WriteAllText("Builds/SequentialSceneRegression.json", JsonUtility.ToJson(report, true));
+        }
         Debug.Log($"[场景回归] {(report.passed ? "通过" : "失败")}：{report.checks.Count} 项；报告 {ReportPath}");
         if (EditorApplication.isPlaying) EditorApplication.ExitPlaymode();
     }
@@ -127,6 +155,65 @@ public static class SequentialSceneRegression
         Require(manager.CurrentMainIndex == 0 && manager.CurrentSubIndex == -1 && !manager.IsAutoPlaying,
             "启动时未进入机床准备状态。");
         report.checks.Add("启动状态、11 工序 / 86 步骤及说明框引用");
+
+        var viewController = UnityEngine.Object.FindAnyObjectByType<AdaptiveRenderTextureController>();
+        if (viewController != null)
+        {
+            var views = Read<List<AdaptiveRenderTextureController.View>>(viewController, "views");
+            Require(views.Count == 2, "自适应双视图配置缺失。");
+            foreach (var view in views)
+            {
+                Require(view.runtimeTexture != null && view.runtimeTexture.IsCreated(), "运行时视图纹理未创建。");
+                Require(view.runtimeTexture.width <= view.maximumWidth && view.runtimeTexture.height > 0, "视图尺寸超出上限。");
+                Require(view.image.texture == view.runtimeTexture && view.camera.targetTexture == view.runtimeTexture, "相机和 UI 纹理不同步。");
+                float sourceRatio = (float)view.originalCameraTexture.width / view.originalCameraTexture.height;
+                Require(Mathf.Abs((float)view.runtimeTexture.width / view.runtimeTexture.height - sourceRatio) < 0.01f, "视图比例发生变化。");
+                bool imageEnabled = view.image.enabled;
+                view.image.enabled = false;
+                firstFrame = Time.frameCount;
+                while (Time.frameCount < firstFrame + 3) yield return null;
+                Require(!view.camera.enabled, "隐藏视图后相机仍在渲染。");
+                view.image.enabled = imageEnabled;
+                firstFrame = Time.frameCount;
+                while (Time.frameCount < firstFrame + 3) yield return null;
+                Require(view.camera.enabled == view.originalCameraEnabled, "恢复视图后相机状态错误。");
+            }
+            var originals = views.Select(view => view.originalCameraTexture).ToArray();
+            var owned = views.Select(view => view.runtimeTexture).ToArray();
+            viewController.enabled = false;
+            for (int i = 0; i < views.Count; i++)
+                Require(views[i].camera.targetTexture == originals[i] && views[i].image.texture == originals[i] && views[i].runtimeTexture == null,
+                    "禁用组件后未恢复原始视图资源。");
+            firstFrame = Time.frameCount;
+            while (Time.frameCount < firstFrame + 3) yield return null;
+            Require(owned.All(texture => texture == null), "运行时纹理未释放。");
+            viewController.enabled = true;
+            firstFrame = Time.frameCount;
+            while (Time.frameCount < firstFrame + 3) yield return null;
+            Require(views.All(view => view.runtimeTexture != null && view.runtimeTexture.IsCreated()), "重新启用后未恢复渲染。");
+            report.checks.Add("双视图尺寸上限、比例、隐藏相机暂停、资源释放及重新启用");
+
+            var allTexts = SceneManager.GetActiveScene().GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<TMP_Text>(true)).ToArray();
+            var allButtons = SceneManager.GetActiveScene().GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<CodeButtonPrefab>(true)).ToArray();
+            string allCharacters = string.Concat(allTexts.Select(text => text.text)) + string.Concat(allButtons.Select(button => button.buttonCodeText));
+            allCharacters = new string(allCharacters.Where(c => !char.IsControl(c) && !char.IsSurrogate(c)
+                && char.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.Format).Distinct().ToArray());
+            var fonts = allTexts.Select(text => text.font).Where(font => font != null && font.name.EndsWith("-Teaching")).Distinct().ToArray();
+            Require(fonts.Length == 2, "精简字体未正确绑定场景。");
+            foreach (var font in fonts)
+            {
+                Require(font.atlasPopulationMode == AtlasPopulationMode.Static && font.sourceFontFile == null, "精简字体仍依赖运行时源字体。");
+                Require(font.HasCharacters(allCharacters, out uint[] missing, true, false), "精简字体缺少字符：" + string.Join(",", missing ?? Array.Empty<uint>()));
+            }
+            var originalNoto = UnityEditor.AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/_Project/Art/Fonts/NotoSansSC-Regular SDF.asset");
+            var subsetNoto = fonts.First(font => font.name == "Noto-Teaching");
+            originalNoto.ReadFontAssetDefinition();
+            foreach (var character in subsetNoto.characterTable)
+                Require(originalNoto.characterLookupTable.TryGetValue(character.unicode, out var originalCharacter)
+                    && originalCharacter.glyph.metrics.Equals(character.glyph.metrics) && originalCharacter.scale == character.scale,
+                    "Noto 字形度量或字符缩放发生变化。");
+            report.checks.Add("全部界面和程序字符覆盖、静态字体无源文件依赖、Noto 字形度量保持");
+        }
 
         int completed = 0;
         int stepEvents = 0;
@@ -175,6 +262,9 @@ public static class SequentialSceneRegression
             Require(completed == 1, "重复点击末步重复触发完成事件。");
             groups[10].subButtons[1].button.onClick.Invoke();
             Require(groups[10].subButtons[1].enableAnimation, "G28 返回参考点动画未开启。");
+            float referenceDuration = groups[10].subButtons[1].GetTotalStepDuration();
+            Require(referenceDuration > 0f && !float.IsInfinity(referenceDuration) && !float.IsNaN(referenceDuration),
+                "零速度剖面状态导致 G28 等待时长无限或无效。");
             groups[10].subButtons[2].button.onClick.Invoke();
             Require(completed == 2, "回退后再完成未再次发出完成事件。");
             report.checks.Add("86 步手动遍历：面板可见、说明更新一次、步骤事件一次、双视图动画状态");
@@ -224,7 +314,12 @@ public static class SequentialSceneRegression
             int autoMainEvents = 0;
             int previousMain = -1;
             SubButtonConfig previousStep = null;
-            manager.onMainButtonChanged.AddListener(m => { if (manager.CurrentMode == OperationMode.AutoRun) autoMainEvents++; });
+            manager.onMainButtonChanged.AddListener(m =>
+            {
+                if (manager.CurrentMode != OperationMode.AutoRun) return;
+                autoMainEvents++;
+                if (Application.isBatchMode) Debug.Log($"[自动回归] 进入工序 {m}，帧 {Time.frameCount}，模拟时间 {Time.time:F1}");
+            });
             manager.onSubButtonCompleted.AddListener((m, s) =>
             {
                 if (manager.CurrentMode != OperationMode.AutoRun) return;
@@ -261,7 +356,8 @@ public static class SequentialSceneRegression
             manager.SwitchToAutoRunMode();
             timeout = EditorApplication.timeSinceStartup + 150;
             while (manager.IsAutoPlaying && EditorApplication.timeSinceStartup < timeout) yield return null;
-            Require(!manager.IsAutoPlaying && manager.CurrentMode == OperationMode.ManualStep, "全自动未结束或未切回手动。");
+            Require(!manager.IsAutoPlaying && manager.CurrentMode == OperationMode.ManualStep,
+                $"全自动未结束或未切回手动：工序 {manager.CurrentMainIndex}，步骤 {manager.CurrentSubIndex}，已完成 {autoSteps.Count}/86 步，剩余等待 {Read<float>(manager, "remainingStepDuration"):F2} 秒。");
             var expected = groups.SelectMany((g, m) => g.subButtons.Select((sub, s) => m + ":" + s)).ToList();
             Require(autoSteps.SequenceEqual(expected), "全自动步骤丢失、重复或顺序错误：" + string.Join(",", autoSteps));
             Require(completed == completionBaseline + 1, "全自动完成回调不是一次。");

@@ -12,12 +12,27 @@
 | `BackgroundCoverFitter.cs` | 运行时 | 同上 |
 | `SafeAreaFitter.cs` | 运行时 | 同上 |
 | `MainMenuUIController.cs` | 运行时 | 同上 |
+| `UIAdaptationMath.cs` | 运行时公共尺寸校验 | 同上，必须一并导入 |
 | `UIAdaptationSetup.cs` | 编辑器 | 建议放 `Assets/.../Editor/` 文件夹 |
 | `GameUIBuilder.cs` | 编辑器 | 同上 `Editor/` 文件夹 |
 
 > 两个 Editor 脚本已用 `#if UNITY_EDITOR` 包裹，放哪都能编译；但放进名为 `Editor` 的文件夹是 Unity 标准做法，更稳妥。
 
 导入后等 Unity 编译完成，顶部菜单栏会出现 **Tools/UI适配**。
+
+### Unity 6.0 修复说明（2026-09-14）
+
+- 编辑器中的两处 `FindObjectOfType` 已替换为 `FindFirstObjectByType`。
+- 屏幕宽高尚未就绪时，暂停安全区计算，CanvasScaler 暂用固定缩放并在后续帧重试；设计分辨率中的零、负数、NaN、Infinity 会回退到默认有效值。
+- 背景在父容器或图片尺寸无效时保留现有布局，待尺寸有效后重算；计算结果也必须是有限正数才写入 RectTransform。
+- 安全区通过直接覆盖 sizeDelta 和 anchoredPosition3D 恢复布局，避免旧 NaN 通过 offset 运算继续传播。
+- 搭建工具设置设计分辨率后立即应用；背景图片更换后也会重新读取尺寸。
+
+更新时退出 Play 模式，覆盖同名脚本并一并加入 `UIAdaptationMath.cs`，保留原有 `.meta` 文件。无需重新生成整套测试界面。
+
+验证清单：清空 Console 后重新导入，确认两条 CS0618 消失；重复进入/退出 Play 模式，检查 Background 的尺寸、SafeArea 的锚点/位置均为有限值；切换 1920×1080、1080×1920、3440×1440，确认背景等比铺满、安全区有效；尝试将设计分辨率设为 0，确认自动恢复有效值。若其他业务节点此前已将 NaN 保存进场景，应从有效场景版本恢复这些节点的原始布局值，适配器无法推断它们原来的位置。
+
+本次仅进行了代码检查和独立数值边界检查；此文件夹不是完整 Unity 工程，尚未在 Unity 6.0.70f1 中完成编译及 Play 模式验证。
 
 ---
 

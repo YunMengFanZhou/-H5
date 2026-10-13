@@ -16,6 +16,7 @@ using UnityEngine.UI;
 [RequireComponent(typeof(CanvasScaler))]
 [DisallowMultipleComponent]
 [ExecuteAlways]
+[DefaultExecutionOrder(-100)]
 public class AdaptiveCanvasScaler : MonoBehaviour
 {
     public enum AdaptMode
@@ -43,6 +44,7 @@ public class AdaptiveCanvasScaler : MonoBehaviour
 
     private CanvasScaler _scaler;
     private Vector2Int _lastScreen;
+    private bool _pending = true;
 
     void OnEnable()
     {
@@ -54,8 +56,9 @@ public class AdaptiveCanvasScaler : MonoBehaviour
 
     void Update()
     {
-        if (!checkEveryFrame) return;
-        if (Screen.width == _lastScreen.x && Screen.height == _lastScreen.y) return;
+        if (!_pending && !checkEveryFrame) return;
+        if (!_pending && Screen.width == _lastScreen.x && Screen.height == _lastScreen.y &&
+            _scaler.referenceResolution == referenceResolution) return;
         Apply();
     }
 
@@ -63,11 +66,23 @@ public class AdaptiveCanvasScaler : MonoBehaviour
     public void Apply()
     {
         if (_scaler == null) _scaler = GetComponent<CanvasScaler>();
+        referenceResolution = UIAdaptationMath.SanitizeReference(referenceResolution);
         _scaler.referenceResolution = referenceResolution;
-        _lastScreen = new Vector2Int(Screen.width, Screen.height);
+        int width = Screen.width;
+        int height = Screen.height;
+        if (width <= 0 || height <= 0)
+        {
+            // CanvasScaler 自身也会对屏幕尺寸取对数；尚未就绪时先使用有限缩放。
+            _scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
+            _scaler.scaleFactor = 1f;
+            _pending = true;
+            return;
+        }
+        _scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        _scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
 
         float refAspect = referenceResolution.x / referenceResolution.y;
-        float curAspect = (float)Screen.width / Screen.height;
+        float curAspect = (float)width / height;
 
         float match;
         switch (mode)
@@ -87,5 +102,7 @@ public class AdaptiveCanvasScaler : MonoBehaviour
         }
 
         _scaler.matchWidthOrHeight = match;
+        _lastScreen = new Vector2Int(width, height);
+        _pending = false;
     }
 }

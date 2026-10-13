@@ -195,7 +195,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_RaycastTarget: 1
+  m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
@@ -203,8 +203,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: 
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 0d9ac5613f8e2214d8332b495c884863, type: 2}
-  m_sharedMaterial: {fileID: -6225491009438257271, guid: 0d9ac5613f8e2214d8332b495c884863, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: b97d09fd9a7c53642be25b40897cf92e, type: 2}
+  m_sharedMaterial: {fileID: -8347743805502037752, guid: b97d09fd9a7c53642be25b40897cf92e, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
