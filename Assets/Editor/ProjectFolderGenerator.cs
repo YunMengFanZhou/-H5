@@ -35,6 +35,7 @@ public static class ProjectFolderGenerator
             "Scripts/Framework",
             "Scripts/Gameplay",
             "Scripts/UI",
+            "Scripts/UI/SequentialSystem",
             "Settings"
         };
 
