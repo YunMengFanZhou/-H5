@@ -9,6 +9,44 @@ using TMPro;
 using UnityEditor;
 #endif
 
+// ============================================================================
+// SequentialButtonManager —— 树状分层按钮序列管理器（本系统的"大脑"/状态机）
+// ----------------------------------------------------------------------------
+// 【模块结构】与同目录的三个文件配合工作（本文件只含管理器本体）：
+//   SequentialButtonConfig.cs  —— 数据契约：MainButtonGroup / SubButtonConfig /
+//                                OperationMode / InspectorLabelAttribute
+//   SequentialButtonVisual.cs —— 表现层：按钮悬停/按压的缩放动画（运行时动态挂载）
+//   Editor/SequentialButtonManagerEditor.cs —— 编辑器扩展：自定义 Inspector 与
+//                                一键自动索引按钮
+//
+// 【组织模型】两级树：
+//   mainButtonGroups（工序列表，本场景 11 个工序）
+//     └── subButtons（每道工序下的步骤按钮，共 86 个步骤）
+//   主按钮 = 顶部工序标签；子按钮 = 该工序要依次点击的加工步骤。
+//
+// 【两种运行模式】
+//   ManualStep 手动单步 —— 用户自由点击；allowFreeClickInManual=false 时
+//                          变成"严格顺序"：只能点当前组的下一个，逐步解锁
+//   AutoRun    自动运行 —— 协程按每步动画时长自动推进全流程（演示模式）
+//
+// 【与其他系统的协作】
+//   * CodeButtonPrefab：挂子按钮上的说明文字更新组件。管理器注册点击时
+//     通过 SetSequenceOwner 接管它——此后按钮的直点路径被抑制，说明文字
+//     由管理器统一驱动，避免"点击一次、文本更新两次"。
+//   * SmoothAxisRotator：ResetSequence 时借助它复位模型初始姿态。
+//   * SubButtonConfig.targetAnimator/secAnimator：每步对应的演示动画。
+//
+// 【事件出口】（供场景里其他逻辑挂接，全部可在 Inspector 里绑定）
+//   onModeChanged / onMainButtonChanged / onSubButtonCompleted / onSequenceCompleted
+//
+// 【健壮性设计】
+//   * autoPlayVersion 版本号守卫：切换/停止自动播放后，旧协程即使仍在
+//     yield 中也会因版本不匹配而自杀，杜绝"幽灵协程"继续推进步骤。
+//   * remainingStepDuration：手动→自动接续时等待当前动画播完，避免动画
+//     被下一步立刻打断。
+//   * Scale=0 自愈：历史上出现过按钮 Scale 被动画打成 0 的 bug，注册与
+//     刷新外观时都会检测并复原。
+// ============================================================================
 namespace UI.SequentialSystem
 {
     /// <summary>
@@ -17,6 +55,8 @@ namespace UI.SequentialSystem
     [DisallowMultipleComponent]
     public class SequentialButtonManager : MonoBehaviour
     {
+        // ============================ Inspector 配置区 ============================
+
         [Header("模式控制 (Operation Modes)")]
         [InspectorLabel("当前模式")]
         [Tooltip("当前运行模式（手动单步模式 / 自动运行模式）")]
@@ -50,6 +90,8 @@ namespace UI.SequentialSystem
         [SerializeField] private List<MainButtonGroup> mainButtonGroups = new List<MainButtonGroup>();
 
         [Header("全局动画反馈 (Hover/Click Punch Scale)")]
+        // 以下四项是传给 SequentialButtonVisual 的全局缩放参数（悬停/按压反馈）
+
         [InspectorLabel("开启悬停/按压缩放")]
         [Tooltip("是否开启悬停与点击时的缩放动画反馈")]
         [SerializeField] private bool enableScaleFeedback = true;
@@ -83,9 +125,20 @@ namespace UI.SequentialSystem
         [Tooltip("全盘所有序列节点均点击/播放完成时调用的事件回调")]
         public UnityEvent onSequenceCompleted;
 
+        /// <summary>暴露分组配置给外部工具（编辑器索引、回归测试脚本等）只读使用</summary>
         public List<MainButtonGroup> GetMainButtonGroups() => mainButtonGroups;
 
 #if UNITY_EDITOR
+        // ========================================================================
+        // 编辑器工具：一键自动索引下属子按钮
+        // ------------------------------------------------------------------------
+        // 约定：主按钮名去掉 -btn/_btn/btn/-Button/_Button 等后缀后得到"工序关键词"，
+        // 场景里名字包含该关键词的 ScrollView 即为它的子按钮容器；其 Content 下的
+        // 全部 Button 会被收集为该组的 subButtons。
+        // 已配置过的按钮（带动画/事件等）会按 Button 引用保留原 SubButtonConfig，
+        // 重新索引不会丢配置；新增的按钮以空白配置加入。
+        // 入口：Inspector 绿色大按钮 / 组件右键菜单 / Tools 菜单（后两者见 Editor 目录）。
+        // ========================================================================
         [ContextMenu("⚡ 一键自动索引下属子按钮 (Auto Index)")]
         public void AutoIndexSubButtons()
         {
@@ -96,6 +149,7 @@ namespace UI.SequentialSystem
                 return;
             }
 
+            // 登记撤销：改坏了可以直接 Ctrl+Z 回滚
             Undo.RecordObject(this, "Auto Index Sub Buttons");
 
 #if UNITY_2023_1_OR_NEWER
@@ -104,6 +158,7 @@ namespace UI.SequentialSystem
             ScrollRect[] allScrollViews = UnityEngine.Object.FindObjectsOfType<ScrollRect>(true);
 #endif
             int totalMatchCount = 0;
+            // 主按钮名 → 工序关键词 的后缀清洗表
             string[] suffixesToRemove = new string[] { "-btn", "_btn", "btn", "-Button", "_Button" };
 
             for (int i = 0; i < groups.Count; i++)
@@ -111,6 +166,7 @@ namespace UI.SequentialSystem
                 var group = groups[i];
                 if (group == null || group.mainButton == null) continue;
 
+                // 1) 主按钮名去后缀 → 工序关键词
                 string mainBtnName = group.mainButton.gameObject.name;
                 string cleanKey = mainBtnName;
                 foreach (var suffix in suffixesToRemove)
@@ -119,6 +175,7 @@ namespace UI.SequentialSystem
                 }
                 cleanKey = cleanKey.Trim();
 
+                // 2) 名字包含关键词的 ScrollView 即为目标容器
                 ScrollRect targetScrollView = null;
                 foreach (var sv in allScrollViews)
                 {
@@ -131,6 +188,8 @@ namespace UI.SequentialSystem
 
                 if (targetScrollView != null)
                 {
+                    // 3) 定位 Content：优先 ScrollView.content 引用，
+                    //    其次约定路径 Viewport/Content，最后全子树找名为 Content 的节点
                     Transform contentTrans = targetScrollView.content;
                     if (contentTrans == null)
                     {
@@ -150,6 +209,7 @@ namespace UI.SequentialSystem
 
                     if (contentTrans != null)
                     {
+                        // 4) 收集 Content 直属子物体上的全部 Button
                         List<Button> foundButtons = new List<Button>();
                         for (int c = 0; c < contentTrans.childCount; c++)
                         {
@@ -160,6 +220,7 @@ namespace UI.SequentialSystem
                             }
                         }
 
+                        // 5) 保留旧配置：以 Button 引用为键做映射，重新索引不丢动画/事件配置
                         Dictionary<Button, SubButtonConfig> existingConfigs = new Dictionary<Button, SubButtonConfig>();
                         if (group.subButtons != null)
                         {
@@ -172,6 +233,7 @@ namespace UI.SequentialSystem
                             }
                         }
 
+                        // 6) 重建列表：旧按钮带原配置，新按钮给空白配置
                         group.subButtons = new List<SubButtonConfig>();
                         foreach (var btn in foundButtons)
                         {
@@ -200,40 +262,54 @@ namespace UI.SequentialSystem
                 }
             }
 
+            // 7) 标脏场景，提示保存；弹窗汇报索引结果
             EditorUtility.SetDirty(this);
             UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(gameObject.scene);
             EditorUtility.DisplayDialog("自动索引完成", $"共成功匹配并索引了 {totalMatchCount} 个子按钮！", "确定");
         }
 #endif
 
-        private int currentMainIndex = 0;
-        private int currentSubIndex = -1;
-        private bool isCurrentSubSequenceFinished = false;
-        private bool isInitialized = false;
+        // ============================ 运行时状态区 ============================
 
-        private Coroutine autoPlayCoroutine;
-        private bool isAutoPlaying = false;
-        private int autoPlayVersion;
-        private float remainingStepDuration;
-        private bool sequenceCompletionRaised;
-        private bool isCurrentMainPrepared;
+        // —— 序列推进状态 ——
+        private int currentMainIndex = 0;                        // 当前工序索引（0 起）
+        private int currentSubIndex = -1;                        // 当前步骤索引；-1 表示工序刚激活、还没点任何步骤
+        private bool isCurrentSubSequenceFinished = false;      // 当前工序的步骤是否全部完成
+        private bool isInitialized = false;                     // Awake 绑定只执行一次的幂等标记
 
-        private readonly Dictionary<Button, SequentialButtonVisual> visualCache = new Dictionary<Button, SequentialButtonVisual>();
-        private readonly Dictionary<Button, UnityAction> buttonListeners = new Dictionary<Button, UnityAction>();
+        // —— 自动播放控制 ——
+        private Coroutine autoPlayCoroutine;                     // 自动播放协程句柄
+        private bool isAutoPlaying = false;                      // 是否处于自动播放中
+        private int autoPlayVersion;                             // 版本号：每次 Start/Stop 自增，
+                                                                // 旧协程发现版本不匹配即自杀（防幽灵协程）
+        private float remainingStepDuration;                     // 当前步骤动画的剩余秒数（Update 里递减）；
+                                                                // 手动切自动时先等它归零再继续推进
+        private bool sequenceCompletionRaised;                    // "全盘完成"事件只触发一次的闸门
+        private bool isCurrentMainPrepared;                      // 当前工序是否已执行过"激活工序"（主按钮事件+首帧冻结）
 
+        // —— 缓存区 ——
+        private readonly Dictionary<Button, SequentialButtonVisual> visualCache = new Dictionary<Button, SequentialButtonVisual>(); // 按钮→视觉组件
+        private readonly Dictionary<Button, UnityAction> buttonListeners = new Dictionary<Button, UnityAction>();                 // 按钮→已注册的监听器（OnDestroy 精确反注册）
+
+        // 只读状态出口（回归测试脚本会读取这些值做断言）
         public OperationMode CurrentMode => currentMode;
         public int CurrentMainIndex => currentMainIndex;
         public int CurrentSubIndex => currentSubIndex;
         public bool IsAutoPlaying => isAutoPlaying;
 
+        // ============================ 生命周期 ============================
+
         private void Awake()
         {
+            // 绑定全部按钮监听 + 挂载视觉组件；必须在 Start/外部调用 ResetSequence 之前完成
             InitializeVisualsAndListeners();
         }
 
         private void Start()
         {
+            // 进入场景即复位到第一工序（顺带恢复模型/面板初始状态）
             ResetSequence();
+            // 序列化配置为自动运行时，进场直接开演
             if (currentMode == OperationMode.AutoRun && !isAutoPlaying)
             {
                 StartAutoPlay();
@@ -242,6 +318,7 @@ namespace UI.SequentialSystem
 
         private void OnDisable()
         {
+            // 组件被禁用（含切场景）时停掉自动播放，避免协程引用已禁用对象
             StopAutoPlay();
         }
 
@@ -253,6 +330,9 @@ namespace UI.SequentialSystem
 
         private void OnDestroy()
         {
+            // 精确反注册：只移除自己登记过的监听器（不用 RemoveAllListeners，
+            // 那会误伤其他系统挂在同一按钮上的监听）；同时解除 CodeButtonPrefab 的接管，
+            // 让按钮恢复"独立直点"能力
             foreach (var pair in buttonListeners)
             {
                 if (pair.Key == null) continue;
@@ -278,7 +358,7 @@ namespace UI.SequentialSystem
                 // 绑定主按钮
                 if (group.mainButton != null)
                 {
-                    int mainIdx = m;
+                    int mainIdx = m;   // 闭包捕获：把循环变量复制到局部，保证监听器拿到正确索引
                     RegisterButton(group.mainButton, () => OnMainButtonClicked(mainIdx));
                 }
 
@@ -290,7 +370,7 @@ namespace UI.SequentialSystem
                         var subConfig = group.subButtons[s];
                         if (subConfig == null || subConfig.button == null) continue;
 
-                        int mainIdx = m;
+                        int mainIdx = m;   // 同上：两个索引都要局部化，闭包才不会串组
                         int subIdx = s;
                         RegisterButton(subConfig.button, () => OnSubButtonClicked(mainIdx, subIdx));
                     }
@@ -306,12 +386,15 @@ namespace UI.SequentialSystem
         private void RegisterButton(Button btn, UnityAction clickAction)
         {
             if (btn == null) return;
+            // 同一按钮被配置两次（跨组重复）会引发双触发，直接拒绝并提示
             if (buttonListeners.ContainsKey(btn))
             {
                 Debug.LogWarning($"[SequentialButtonManager] 按钮 '{btn.name}' 被重复配置，请检查工序列表。", this);
                 return;
             }
 
+            // Scale 自愈：历史 bug 中按钮 Scale 被动画打成 0 导致永久不可见/不可点，
+            // 注册时发现异常直接复原
             if (btn.transform.localScale.sqrMagnitude < 0.001f)
             {
                 btn.transform.localScale = Vector3.one;
@@ -319,9 +402,11 @@ namespace UI.SequentialSystem
 
             btn.onClick.AddListener(clickAction);
             buttonListeners.Add(btn, clickAction);
+            // 接管 CodeButtonPrefab：此后按钮直点被抑制，说明文字由管理器统一时机更新
             if (btn.TryGetComponent<CodeButtonPrefab>(out var codeButton))
                 codeButton.SetSequenceOwner(this);
 
+            // 悬停/按压反馈：没有 Visual 组件就动态挂一个，并注入全局缩放参数
             if (enableScaleFeedback)
             {
                 if (!btn.TryGetComponent<SequentialButtonVisual>(out var visual))
@@ -334,6 +419,12 @@ namespace UI.SequentialSystem
             }
         }
 
+        // ============================ 模式切换 ============================
+
+        /// <summary>
+        /// 切换运行模式的统一入口（手动⇄自动）。
+        /// 幂等守卫：目标模式与当前一致、且自动模式下已在播放中，则什么都不做。
+        /// </summary>
         public void SetOperationMode(OperationMode mode)
         {
             if (currentMode == mode && isInitialized &&
@@ -348,6 +439,7 @@ namespace UI.SequentialSystem
             }
             else
             {
+                // 切回手动：停掉自动协程并把所有按钮刷回可点状态
                 StopAutoPlay();
                 UpdateAllButtonStates();
             }
@@ -356,14 +448,19 @@ namespace UI.SequentialSystem
         public void SwitchToManualMode() => SetOperationMode(OperationMode.ManualStep);
         public void SwitchToAutoRunMode() => SetOperationMode(OperationMode.AutoRun);
 
+        // ============================ 自动播放 ============================
+
         public void StartAutoPlay()
         {
+            // 模式不是自动时先切模式（会递归回来），保证 StartAutoPlay 总在自动模式下执行
             if (currentMode != OperationMode.AutoRun)
             {
                 SetOperationMode(OperationMode.AutoRun);
                 return;
             }
+            // 清场：终止旧协程（版本号+1 让它自杀），再开新的
             StopAutoPlay();
+            // 组件未激活或没有工序：无东西可演，只刷新外观后返回
             if (!isActiveAndEnabled || mainButtonGroups.Count == 0)
             {
                 UpdateAllButtonStates();
@@ -375,15 +472,16 @@ namespace UI.SequentialSystem
                 ResetSequence();
 
             isAutoPlaying = true;
-            UpdateAllButtonStates();
-            int version = ++autoPlayVersion;
+            UpdateAllButtonStates();                    // 自动模式下所有按钮置为不可点
+            int version = ++autoPlayVersion;            // 领取本次播放的版本号
             var routine = StartCoroutine(AutoPlayRoutine(version));
+            // 启动瞬间就被 Stop（版本已过期）则不保留句柄
             if (IsAutoPlayCurrent(version)) autoPlayCoroutine = routine;
         }
 
         public void StopAutoPlay()
         {
-            autoPlayVersion++;
+            autoPlayVersion++;                          // 版本号+1：所有旧协程在下个 yield 点自杀
             if (autoPlayCoroutine != null)
             {
                 StopCoroutine(autoPlayCoroutine);
@@ -395,6 +493,16 @@ namespace UI.SequentialSystem
         /// <summary>
         /// 自动播放协程
         /// </summary>
+        /// <remarks>
+        /// 状态机循环（每轮处理一个"推进"决策）：
+        ///   ① 等待 remainingStepDuration 归零（手动模式接续时先让当前动画播完）
+        ///   ② 步骤未激活（currentSubIndex==-1）→ 执行工序激活（主按钮事件+首帧冻结）
+        ///      → 强制重建滚动区布局 → 等 0.3 秒让 UI 稳定
+        ///   ③ 步骤未完成 → 执行下一步骤（currentSubIndex+1），continue 回到 ①
+        ///   ④ 当前工序完成且还有下一道 → 索引+1 进入下一工序，continue
+        ///   ⑤ 全部完成 → 清理状态 → 触发 onSequenceCompleted → 自动切回手动模式
+        /// 每个 yield 之后都校验版本号，一旦外部 Stop/重启，本协程立即退出。
+        /// </remarks>
         private bool IsAutoPlayCurrent(int version) => isAutoPlaying && version == autoPlayVersion;
 
         private IEnumerator AutoPlayRoutine(int version)
@@ -406,6 +514,7 @@ namespace UI.SequentialSystem
                     yield return null;
                 if (!IsAutoPlayCurrent(version)) yield break;
 
+                // 防御：当前工序未配置（列表元素为空）→ 报错并退回手动模式
                 var group = mainButtonGroups[currentMainIndex];
                 if (group == null)
                 {
@@ -416,22 +525,27 @@ namespace UI.SequentialSystem
                     yield break;
                 }
 
+                // 阶段①：进入新工序——只激活一次（isCurrentMainPrepared 防重复执行）
                 if (currentSubIndex == -1)
                 {
                     if (!isCurrentMainPrepared) ExecuteMainButtonStep(currentMainIndex);
                     yield return null;
                     if (!IsAutoPlayCurrent(version)) yield break;
+                    // 激活后 ContentSizeFitter/布局组可能还没算完位置，
+                    // 强制重建滚动区布局再等 0.3 秒，保证下一步点击的按钮位置正确
                     TryForceRebuildGroupScrollView(group);
                     yield return new WaitForSeconds(0.3f);
                     if (!IsAutoPlayCurrent(version)) yield break;
                 }
 
+                // 阶段②：当前工序还有未执行的步骤 → 推进下一步
                 if (!isCurrentSubSequenceFinished)
                 {
                     ExecuteSubButtonStep(currentMainIndex, currentSubIndex + 1);
                     continue;
                 }
 
+                // 阶段③：工序完成 → 有下一道就推进索引，下一轮再统一执行激活
                 if (currentMainIndex < mainButtonGroups.Count - 1)
                 {
                     // 下一轮统一执行工序事件与布局更新，避免一工序执行两次。
@@ -442,22 +556,33 @@ namespace UI.SequentialSystem
                     continue;
                 }
 
+                // 阶段④：最后一道工序也完成 → 收尾。
                 // 先清理运行状态再发出完成事件，事件切换模式不会中断清理。
                 isAutoPlaying = false;
                 autoPlayCoroutine = null;
                 CheckOverallCompletion();
+                // 完成事件里可能有人又切了模式/重启了播放（版本已变），
+                // 只有版本仍是自己的才执行"自动播完回手动"的默认行为
                 if (version == autoPlayVersion && currentMode == OperationMode.AutoRun)
                     SwitchToManualMode();
                 yield break;
             }
         }
 
+        // ============================ 布局重建 ============================
+
+        /// <summary>
+        /// 找到该工序子按钮所在的滚动区并强制重建布局。
+        /// 场景里的工序面板可能处于未激活状态，布局系统对 inactive 对象不会自动刷新，
+        /// 自动播放激活面板后必须手动重建，否则按钮的显示位置/大小是旧值。
+        /// </summary>
         private void TryForceRebuildGroupScrollView(MainButtonGroup group)
         {
             if (group == null) return;
 
             ScrollRect scrollRect = null;
 
+            // 优先从子按钮向上找最近的 ScrollRect（含未激活对象）
             if (group.subButtons != null && group.subButtons.Count > 0)
             {
                 for (int i = 0; i < group.subButtons.Count; i++)
@@ -470,6 +595,7 @@ namespace UI.SequentialSystem
                 }
             }
 
+            // 兜底：子按钮都缺失时从主按钮找
             if (scrollRect == null && group.mainButton != null)
             {
                 scrollRect = group.mainButton.GetComponentInParent<ScrollRect>(true);
@@ -481,6 +607,14 @@ namespace UI.SequentialSystem
             }
         }
 
+        /// <summary>
+        /// 递归强制重建一块 UI 的布局（公开静态：其他脚本处理同类问题时也可复用）。
+        /// 顺序有讲究：
+        ///   1) 先刷新全部 TMP 文本的网格（文字尺寸变化会驱动布局）
+        ///   2) 刷 Canvas
+        ///   3) 从最深的子节点往根逐层 ForceRebuildLayoutImmediate——
+        ///      ContentSizeFitter 和 LayoutGroup 必须先算子再算父，反了会互相覆盖
+        /// </summary>
         public static void ForceRebuildLayoutRecursive(RectTransform rootRect)
         {
             if (rootRect == null) return;
@@ -496,6 +630,7 @@ namespace UI.SequentialSystem
 
             Canvas.ForceUpdateCanvases();
 
+            // 倒序遍历（Length-1 → 0）保证子级先于父级重建
             ContentSizeFitter[] fitters = rootRect.GetComponentsInChildren<ContentSizeFitter>(true);
             for (int i = fitters.Length - 1; i >= 0; i--)
             {
@@ -517,10 +652,18 @@ namespace UI.SequentialSystem
             LayoutRebuilder.ForceRebuildLayoutImmediate(rootRect);
         }
 
+        // ============================ 步骤执行 ============================
+
+        /// <summary>
+        /// 激活一道工序（主按钮步骤）：复位步骤游标、触发主按钮事件、
+        /// 冻结首个子按钮动画到第 0 帧、刷新全部按钮外观。
+        /// 手动点击主按钮 / 自动播放进入新工序时都会走到这里。
+        /// </summary>
         private void ExecuteMainButtonStep(int mainIndex)
         {
             if (mainIndex < 0 || mainIndex >= mainButtonGroups.Count) return;
 
+            // 重置该工序的推进状态（游标回到"未点任何步骤"）
             currentMainIndex = mainIndex;
             currentSubIndex = -1;
             remainingStepDuration = 0f;
@@ -530,11 +673,13 @@ namespace UI.SequentialSystem
             var currentGroup = mainButtonGroups[currentMainIndex];
             if (currentGroup == null) return;
 
+            // 没有子按钮的"空工序"视为立即完成（自动播放会直接跳到下一道）
             bool hasSub = currentGroup.subButtons != null && currentGroup.subButtons.Count > 0;
             isCurrentSubSequenceFinished = !hasSub;
 
             if (currentGroup.mainButton != null)
             {
+                // 模拟一次点击的按压视觉反馈（自动播放时没人真的点按钮）
                 TriggerClickVisual(currentGroup.mainButton);
 
                 // 直接安全调用挂载在主按钮上的 CodeButtonPrefab 逻辑，避免递归触发导致 StackOverflow
@@ -544,6 +689,7 @@ namespace UI.SequentialSystem
                 }
             }
 
+            // 工序级事件（通常挂"切换演示面板/模型显隐"）
             currentGroup.onMainButtonClicked?.Invoke();
             // 先完成模型激活和初始化，再采样第一帧，避免对隐藏 Animator 播放。
             ApplyFirstSubButtonFirstFrame(currentGroup);
@@ -556,6 +702,11 @@ namespace UI.SequentialSystem
         /// <summary>
         /// 点击切换主按钮后，将该主按钮分组中第一个子按钮的动画定位并冻结在第一帧 (第 0 帧)
         /// </summary>
+        /// <remarks>
+        /// 教学语义：工序刚打开时，模型应摆出"第一步开始前"的静止姿态，
+        /// 等用户点了第一步才真正播放动画。speed=0 + Play(0) + Update(0)
+        /// 三步是"定位并采样动画首帧"的标准写法（主/次 Animator 同理）。
+        /// </remarks>
         private void ApplyFirstSubButtonFirstFrame(MainButtonGroup group)
         {
             if (group == null || group.subButtons == null || group.subButtons.Count == 0) return;
@@ -578,6 +729,10 @@ namespace UI.SequentialSystem
             }
         }
 
+        /// <summary>
+        /// 执行一个步骤（子按钮步骤）：更新游标、播放该步动画、记录时长、触发事件。
+        /// 手动点击与自动播放共用此入口，保证两条路径行为完全一致。
+        /// </summary>
         private void ExecuteSubButtonStep(int mainIndex, int subIndex)
         {
             if (mainIndex < 0 || mainIndex >= mainButtonGroups.Count) return;
@@ -589,21 +744,26 @@ namespace UI.SequentialSystem
             var subConfig = currentGroup.subButtons[subIndex];
             if (subConfig == null)
             {
+                // 配置缺口：该步骤条目为空 → 自动播放时必须停下，避免死循环推进空步骤
                 Debug.LogError($"[SequentialButtonManager] 工序 {mainIndex} 的步骤 {subIndex} 未配置。", this);
                 if (isAutoPlaying) SwitchToManualMode();
                 return;
             }
 
+            // 跨工序点击（手动自由模式）：先补一次工序激活，保证面板/模型就位
             if (currentMainIndex != mainIndex) ExecuteMainButtonStep(mainIndex);
 
+            // 推进游标；点到最后一个步骤时标记本工序完成
             currentMainIndex = mainIndex;
             currentSubIndex = subIndex;
             isCurrentSubSequenceFinished = subIndex == currentGroup.subButtons.Count - 1;
+            // 只要没回到"最后一道工序的最后一步"，完成事件闸门保持可触发状态
             if (mainIndex != mainButtonGroups.Count - 1 || !isCurrentSubSequenceFinished)
                 sequenceCompletionRaised = false;
 
             if (subConfig.button != null)
             {
+                // 按压反馈 + 直接驱动说明文字（按钮自身监听已被 SetSequenceOwner 抑制）
                 TriggerClickVisual(subConfig.button);
 
                 if (subConfig.button.TryGetComponent<CodeButtonPrefab>(out var codeBtn))
@@ -612,8 +772,10 @@ namespace UI.SequentialSystem
                 }
             }
 
+            // 步骤级事件（Inspector 里配置：切换剖面图、播放音效等）
             subConfig.onClicked?.Invoke();
 
+            // 播放该步动画：speed=1 确保之前的"首帧冻结"被解除，从头正常播放
             if (subConfig.enableAnimation)
             {
                 if (subConfig.targetAnimator != null && subConfig.targetAnimator.isActiveAndEnabled && !string.IsNullOrEmpty(subConfig.animStateName))
@@ -630,6 +792,8 @@ namespace UI.SequentialSystem
                 }
             }
 
+            // 记录本步骤总时长（动画实际时长+过渡延迟）：
+            // 自动模式下它决定推进节奏，也在切手动时被保留用于"接续等待"
             remainingStepDuration = subConfig.GetTotalStepDuration();
             onSubButtonCompleted?.Invoke(mainIndex, subIndex);
 
@@ -639,8 +803,11 @@ namespace UI.SequentialSystem
         /// <summary>
         /// 停止/复位所有子按钮绑定的动画（可由外部脚本主动调用）
         /// </summary>
+        /// <remarks>Rebind 会把 Animator 完全重置回初始姿态（含未激活子物体），
+        /// 配合 speed=0 + Update(0) 即"全部动画冻结归零"。</remarks>
         public void StopAllSubAnimations()
         {
+            // 用 HashSet 去重：两个步骤可能引用同一个 Animator
             var animators = new HashSet<Animator>();
             foreach (var group in mainButtonGroups)
             {
@@ -662,17 +829,23 @@ namespace UI.SequentialSystem
             }
         }
 
+        // ============================ 点击处理 ============================
+
+        /// <summary>主按钮点击入口（由 RegisterButton 注册的监听器调用）</summary>
         private void OnMainButtonClicked(int mainIndex)
         {
+            // 自动播放模式下按钮全部不可交互，这里再挡一道保险
             if (currentMode == OperationMode.AutoRun) return;
 
             if (allowFreeClickInManual)
             {
+                // 自由模式：任意工序任意切换
                 ExecuteMainButtonStep(mainIndex);
                 CheckOverallCompletion();
             }
             else
             {
+                // 严格顺序：只有"当前工序已完成"且点的是"下一道工序"才放行
                 if (mainIndex == currentMainIndex + 1 && isCurrentSubSequenceFinished)
                 {
                     ExecuteMainButtonStep(mainIndex);
@@ -681,6 +854,7 @@ namespace UI.SequentialSystem
             }
         }
 
+        /// <summary>子按钮点击入口（由 RegisterButton 注册的监听器调用）</summary>
         private void OnSubButtonClicked(int mainIndex, int subIndex)
         {
             if (currentMode == OperationMode.AutoRun) return;
@@ -692,6 +866,7 @@ namespace UI.SequentialSystem
             }
             else
             {
+                // 严格顺序：只接受"当前工序的下一个步骤"
                 if (mainIndex == currentMainIndex && subIndex == currentSubIndex + 1)
                 {
                     ExecuteSubButtonStep(mainIndex, subIndex);
@@ -700,6 +875,10 @@ namespace UI.SequentialSystem
             }
         }
 
+        /// <summary>
+        /// 全盘完成判定：处于最后一道工序且其步骤全部完成时，触发一次 onSequenceCompleted。
+        /// sequenceCompletionRaised 闸门保证事件只发一次（重复点末步不会重复触发）。
+        /// </summary>
         private void CheckOverallCompletion()
         {
             bool isLastMain = mainButtonGroups.Count > 0 && (currentMainIndex == mainButtonGroups.Count - 1);
@@ -710,12 +889,19 @@ namespace UI.SequentialSystem
             }
         }
 
+        // ============================ 整体复位 ============================
+
+        /// <summary>
+        /// 整个序列复位到第一工序的初始状态：游标归零、动画归零、模型姿态还原、
+        /// 面板恢复到第一工序的样子。Start 时和"自动播放重开"时调用。
+        /// </summary>
         public void ResetSequence()
         {
-            bool resumeAutoPlay = isAutoPlaying;
+            bool resumeAutoPlay = isAutoPlaying;    // 记住复位前的播放意图
             StopAutoPlay();
             if (!isInitialized) InitializeVisualsAndListeners();
 
+            // 游标与状态归零
             currentMainIndex = 0;
             currentSubIndex = -1;
             isCurrentSubSequenceFinished = false;
@@ -723,6 +909,7 @@ namespace UI.SequentialSystem
             remainingStepDuration = 0f;
             isCurrentMainPrepared = false;
 
+            // 收集所有步骤动画涉及的 SmoothAxisRotator（演示图/剖面图上的自转组件）
             var rotators = new HashSet<VisualUtils.SmoothAxisRotator>();
             foreach (var group in mainButtonGroups)
             {
@@ -739,6 +926,7 @@ namespace UI.SequentialSystem
                 }
             }
             // 隐藏模型上的 Awake 可能尚未执行，先捕获初始姿态，再重绑定 Animator。
+            // 顺序：Capture（记录初始四元数）→ StopAllSubAnimations（Rebind 回初始）→ Reset（强制写回初始姿态）
             foreach (var rotator in rotators) rotator.CaptureInitialRotation();
             StopAllSubAnimations();
             foreach (var rotator in rotators) rotator.ResetRotation();
@@ -746,14 +934,26 @@ namespace UI.SequentialSystem
             if (mainButtonGroups.Count > 0 && mainButtonGroups[0] != null)
             {
                 // 复用第一工序的场景绑定恢复面板和模型，不依赖全场景快照组件。
+                // （即：直接"激活第 0 道工序"来完成复位后的界面初始化）
                 ExecuteMainButtonStep(0);
                 TryForceRebuildGroupScrollView(mainButtonGroups[0]);
             }
 
             UpdateAllButtonStates();
+            // 复位前就在自动播放 → 复位后继续播（如"末尾重播"场景）
             if (resumeAutoPlay && currentMode == OperationMode.AutoRun) StartAutoPlay();
         }
 
+        // ============================ 外观刷新 ============================
+
+        /// <summary>
+        /// 全量刷新所有主/子按钮的图标与可交互状态。
+        /// 规则：
+        ///   * 图标——当前选中的用 Selected 图标，其余用 Default 图标
+        ///   * 可交互——自由模式下全部可点；严格模式下只有"下一个"解锁；
+        ///     自动模式下强制全部不可点
+        /// 点击/模式切换/复位都会调用，写法上保持"全量重算"以保证状态自愈。
+        /// </summary>
         private void UpdateAllButtonStates()
         {
             for (int m = 0; m < mainButtonGroups.Count; m++)
@@ -762,6 +962,7 @@ namespace UI.SequentialSystem
                 if (group == null) continue;
 
                 bool isCurrentMain = (m == currentMainIndex);
+                // 严格顺序模式的解锁规则：当前工序完成后，下一道工序才亮起来
                 bool isNextMainUnlocked = (m == currentMainIndex + 1 && isCurrentSubSequenceFinished);
 
                 bool mainInteractable = allowFreeClickInManual || isNextMainUnlocked;
@@ -769,6 +970,7 @@ namespace UI.SequentialSystem
                 if (group.mainButton != null)
                 {
                     if (isCurrentMain)
+                        // 当前工序按钮：自由模式下仍可点（可反复切回），图标高亮
                         SetButtonAppearance(group.mainButton, mainSelectedSprite, allowFreeClickInManual);
                     else
                         SetButtonAppearance(group.mainButton, mainDefaultSprite, mainInteractable);
@@ -795,10 +997,14 @@ namespace UI.SequentialSystem
             }
         }
 
+        /// <summary>
+        /// 设置单个按钮的外观：图标交换 + Scale 自愈 + 可交互状态 + 视觉组件复位。
+        /// </summary>
         private void SetButtonAppearance(Button btn, Sprite sprite, bool interactable)
         {
             if (btn == null) return;
 
+            // Scale=0 自愈（同 RegisterButton 里的防御）
             if (btn.transform.localScale.sqrMagnitude < 0.001f)
             {
                 btn.transform.localScale = Vector3.one;
@@ -809,8 +1015,11 @@ namespace UI.SequentialSystem
                 btn.image.sprite = sprite;
             }
 
+            // 自动运行模式下一律禁用点击（推进只由协程驱动）；
+            // 此处 interactable 参数在自动模式下被覆盖，手动模式下原样生效
             btn.interactable = (currentMode == OperationMode.AutoRun) ? false : interactable;
 
+            // 按钮不可交互时把悬停/按压的缩放动画复位，避免带着放大状态被禁用
             if (visualCache.TryGetValue(btn, out var visual))
             {
                 visual.EnsureValidScale();
@@ -821,6 +1030,7 @@ namespace UI.SequentialSystem
             }
         }
 
+        /// <summary>程序化触发点击的按压视觉反馈（自动播放时无人真点按钮）</summary>
         private void TriggerClickVisual(Button btn)
         {
             if (btn != null && visualCache.TryGetValue(btn, out var visual))

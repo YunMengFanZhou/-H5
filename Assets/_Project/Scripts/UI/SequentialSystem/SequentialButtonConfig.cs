@@ -4,11 +4,35 @@ using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
 
+// ============================================================================
+// SequentialButtonConfig —— 序列按钮系统的"数据契约"层（纯定义，无任何逻辑行为）
+// ----------------------------------------------------------------------------
+// 【本文件包含】
+//   InspectorLabelAttribute —— Inspector 中文标签特性（配合 Editor 目录下的 Drawer）
+//   OperationMode           —— 运行模式枚举（手动单步 / 自动运行）
+//   SubButtonConfig         —— 单个子按钮（步骤）的全部配置
+//   MainButtonGroup         —— 一道工序：主按钮 + 其下属的全部子按钮
+//
+// 【序列化方式】为什么用 [Serializable] 内联类而不是 ScriptableObject？
+//   本项目的按钮树和场景绑定高度耦合（11 工序的按钮引用、动画引用全部指向
+//   当前场景里的对象），内联序列化让配置直接存在场景/Prefab 里，所见即所得、
+//   无需额外资产文件管理。代价是无法跨场景复用——对单场景教学 H5 是合理取舍。
+//
+// 【配置流向】SequentialButtonManager（大脑）读取本文件的配置驱动一切行为：
+//   MainButtonGroup.subButtons → 按钮绑定 / 图标切换 / 动画播放 / 自动播放节奏
+//   SubButtonConfig.GetTotalStepDuration() → 自动播放时每步的停留时长
+// ============================================================================
 namespace UI.SequentialSystem
 {
     /// <summary>
     /// 自定义 Inspector 字段中文标签显示属性
     /// </summary>
+    /// <remarks>
+    /// 用法：[InspectorLabel("中文标签")] 标注在序列化字段上；
+    /// 实际的"改写标签"动作由 Editor 目录下 InspectorLabelDrawer 完成。
+    /// 为什么特性放运行时程序集：它要被这里的运行时字段引用标注，
+    /// 而 Drawer 只在编辑器里生效，两者必须分家。
+    /// </remarks>
     [AttributeUsage(AttributeTargets.Field)]
     public class InspectorLabelAttribute : PropertyAttribute
     {
@@ -24,6 +48,7 @@ namespace UI.SequentialSystem
     /// </summary>
     public enum OperationMode
     {
+        // InspectorName：让枚举在 Inspector 下拉框里显示中文名
         [InspectorName("手动单步模式 (Manual Step)")]
         [Tooltip("手动单步模式：允许自由点击任意步骤或顺序点击")]
         ManualStep,
@@ -36,6 +61,10 @@ namespace UI.SequentialSystem
     /// <summary>
     /// 子按钮独立配置类（动画、过渡时间与事件）
     /// </summary>
+    /// <remarks>
+    /// 一个实例 = 一个加工步骤。除了 UI 引用，还携带该步骤的完整"演示剧本"：
+    /// 双 Animator 动画（演示图 + 剖面图）、播放时长测算、点击回调事件。
+    /// </remarks>
     [Serializable]
     public class SubButtonConfig
     {
@@ -44,6 +73,10 @@ namespace UI.SequentialSystem
         [Tooltip("子按钮 UI 组件 (Button)")]
         public Button button;
 
+        // ==================== 动画剧本（本步骤播放什么）====================
+        // 双 Animator 设计：教学场景里每个步骤有"演示图"和"剖面图"两套模型，
+        // 各有独立 Animator，需同时播放、且以较慢者为准计时。
+
         [Header("动画配置 (Animation Settings)")]
         [InspectorLabel("开启动画")]
         [Tooltip("点击时是否开启/播放对应的额外动画")]
@@ -51,7 +84,7 @@ namespace UI.SequentialSystem
 
         [InspectorLabel("目标 Animator")]
         [Tooltip("目标 Animator 组件 (可选，不填则默认不播放)")]
-        public Animator targetAnimator;
+        public Animator targetAnimator;                 // 主动画：演示图（整机加工演示）
 
         [InspectorLabel("动画状态名称")]
         [Tooltip("播放动画的状态名称 (调用 Animator.Play)")]
@@ -59,20 +92,20 @@ namespace UI.SequentialSystem
 
         [InspectorLabel("动画 Clip")]
         [Tooltip("关联的 AnimationClip (用于精确获取动画时长，可选)")]
-        public AnimationClip animationClip;
+        public AnimationClip animationClip;              // 精确计时的首选依据（clip.length）
 
         [InspectorLabel("保底动画时长(秒)")]
         [Tooltip("若无 AnimationClip 时的保底动画时长（单位：秒）")]
-        public float fallbackAnimDuration = 1.0f;
+        public float fallbackAnimDuration = 1.0f;         // 拿不到精确时长时的兜底值
 
         [Header("时间控制 (Timing Setup)")]
         [InspectorLabel("额外过渡延迟(秒)")]
         [Tooltip("动画播放结束后的额外过渡延迟时间（单位：秒）")]
-        public float extraTransitionDelay = 0.5f;
+        public float extraTransitionDelay = 0.5f;         // 动画播完后多停留一会再推进下一步
 
         [InspectorLabel("次级Animator")]
         [Tooltip("次级 Animator 组件 (可选，不填则默认不播放)")]
-        public Animator secAnimator;
+        public Animator secAnimator;                      // 次动画：剖面图（内部结构演示）
 
         [InspectorLabel("次级动画状态名称")]
         [Tooltip("播放次级动画的状态名称 (调用 Animator.Play)")]
@@ -81,13 +114,18 @@ namespace UI.SequentialSystem
         [Header("点击反馈事件 (Click Event Callback)")]
         [InspectorLabel("点击回调事件 (On Clicked)")]
         [Tooltip("该特定子按钮被点击/激活时调用的事件回调")]
-        public UnityEvent onClicked;
+        public UnityEvent onClicked;                       // Inspector 里挂：切换剖面、播音效等
 
+        /// <summary>
+        /// 计算本步骤的"总停留时长"= 动画实际播放时长 + 额外过渡延迟。
+        /// 自动播放协程用它决定每步等多久；下限 0.05 秒防止零时长步骤死循环。
+        /// </summary>
         public float GetTotalStepDuration()
         {
             float animDuration = 0f;
             if (enableAnimation)
             {
+                // 时长基准：优先用关联 Clip 的精确长度，否则用保底值
                 if (animationClip != null)
                 {
                     animDuration = animationClip.length;
@@ -98,6 +136,7 @@ namespace UI.SequentialSystem
                 }
                 // 场景中的部分动画状态设有 5/10 倍速度；使用实际播放时长，
                 // 并等待演示图、剖面图两者中较慢的一套。
+                // （两套动画同时播，只有等都播完才算这一步完成——所以取 Max）
                 animDuration = Mathf.Max(GetAnimatorDuration(targetAnimator, animStateName, animDuration),
                     GetAnimatorDuration(secAnimator, secAnimStateName, animDuration));
             }
@@ -105,12 +144,20 @@ namespace UI.SequentialSystem
             return Mathf.Max(0.05f, animDuration + extraTransitionDelay);
         }
 
+        /// <summary>
+        /// 从运行中的 Animator 读取"当前状态的实际播放时长"（秒）。
+        /// 比 clip.length 更准：它会扣除状态机上 5/10 倍加速的影响。
+        /// 任何一步拿不到可靠数据都返回调用方给的 fallback，绝不阻塞自动流程。
+        /// </summary>
         private static float GetAnimatorDuration(Animator animator, string stateName, float fallback)
         {
+            // 三种直接回退：组件缺失 / 未激活 / 没挂控制器
             if (animator == null || !animator.isActiveAndEnabled || animator.runtimeAnimatorController == null)
                 return fallback;
             var state = animator.GetCurrentAnimatorStateInfo(0);
+            // 当前播放的状态不是要测的那个（或长度无效）→ 没法测，回退
             if (!state.IsName(stateName) || state.length <= 0f) return fallback;
+            // 综合播放速度 = 组件速度 × 状态速度 × 状态倍率（三层都可能被加速）
             float speed = Mathf.Abs(animator.speed * state.speed * state.speedMultiplier);
             // 零速度状态用于保持静态剖面姿态，其 StateInfo.length 可能为 Infinity。
             // 使用配置时长，避免自动流程进入无限等待。
@@ -121,7 +168,9 @@ namespace UI.SequentialSystem
             float clipLength = 0f;
             foreach (var clip in clips)
                 if (clip.clip != null) clipLength = Mathf.Max(clipLength, clip.clip.length);
+            // 首选方案：原始 Clip 长度 ÷ 综合速度 = 真实秒数（对加速/减速状态都成立）
             if (clipLength > 0f && speed > 0.0001f) return clipLength / speed;
+            // Clip 信息拿不到时的次选：StateInfo.length 只除组件速度
             if (float.IsInfinity(state.length) || float.IsNaN(state.length)) return fallback;
             return animator.speed > 0.0001f ? state.length / animator.speed : fallback;
         }
@@ -130,21 +179,25 @@ namespace UI.SequentialSystem
     /// <summary>
     /// 主按钮分组配置
     /// </summary>
+    /// <remarks>
+    /// 一个实例 = 一道工序（如"钻中心孔""攻螺纹"）。
+    /// 序列结构：mainButtonGroups[i].subButtons[j] = 第 i 道工序的第 j 个步骤。
+    /// </remarks>
     [Serializable]
     public class MainButtonGroup
     {
         [Header("主按钮配置 (Main Button Setup)")]
         [InspectorLabel("主按钮 UI 组件")]
         [Tooltip("主按钮 UI 组件 (Button)")]
-        public Button mainButton;
+        public Button mainButton;                      // 顶部工序标签按钮
 
         [InspectorLabel("主按钮点击事件")]
         [Tooltip("主按钮被点击/激活时的反馈事件")]
-        public UnityEvent onMainButtonClicked;
+        public UnityEvent onMainButtonClicked;           // 工序级事件：通常挂"切换演示面板/模型显隐"
 
         [Header("下属子按钮列表 (Sub Buttons List)")]
         [InspectorLabel("下属子按钮列表")]
         [Tooltip("该主按钮下属的子按钮（小按钮）配置列表")]
-        public List<SubButtonConfig> subButtons = new List<SubButtonConfig>();
+        public List<SubButtonConfig> subButtons = new List<SubButtonConfig>();   // 该工序的全部步骤，按执行顺序排列
     }
 }
