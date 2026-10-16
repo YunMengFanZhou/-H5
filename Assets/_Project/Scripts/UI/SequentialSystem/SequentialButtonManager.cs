@@ -157,6 +157,7 @@ namespace UI.SequentialSystem
 #else
             ScrollRect[] allScrollViews = UnityEngine.Object.FindObjectsOfType<ScrollRect>(true);
 #endif
+
             int totalMatchCount = 0;
             // 主按钮名 → 工序关键词 的后缀清洗表
             string[] suffixesToRemove = new string[] { "-btn", "_btn", "btn", "-Button", "_Button" };
@@ -272,24 +273,72 @@ namespace UI.SequentialSystem
         // ============================ 运行时状态区 ============================
 
         // —— 序列推进状态 ——
+        /// <summary>
+        /// 当前工序索引（0 起）
+        /// </summary>
         private int currentMainIndex = 0;                        // 当前工序索引（0 起）
+        /// <summary>
+        /// 当前步骤索引；-1 表示工序刚激活、还没点任何步骤
+        /// </summary>
         private int currentSubIndex = -1;                        // 当前步骤索引；-1 表示工序刚激活、还没点任何步骤
+        /// <summary>
+        /// 当前工序的步骤是否全部完成
+        /// </summary>
         private bool isCurrentSubSequenceFinished = false;      // 当前工序的步骤是否全部完成
+        /// <summary>
+        /// Awake 绑定只执行一次的幂等标记
+        /// </summary>
         private bool isInitialized = false;                     // Awake 绑定只执行一次的幂等标记
 
         // —— 自动播放控制 ——
+        /// <summary>
+        /// 自动播放协程句柄
+        /// </summary>
         private Coroutine autoPlayCoroutine;                     // 自动播放协程句柄
+        /// <summary>
+        /// 是否处于自动播放中
+        /// </summary>
         private bool isAutoPlaying = false;                      // 是否处于自动播放中
+        /// <summary>
+        /// 版本号：每次 Start/Stop 自增，旧协程发现版本不匹配即自杀（防幽灵协程）
+        /// </summary>
         private int autoPlayVersion;                             // 版本号：每次 Start/Stop 自增，
                                                                 // 旧协程发现版本不匹配即自杀（防幽灵协程）
+        /// <summary>
+        /// 当前步骤动画的剩余秒数（Update 里递减）,手动切自动时先等它归零再继续推进
+        /// </summary>
         private float remainingStepDuration;                     // 当前步骤动画的剩余秒数（Update 里递减）；
                                                                 // 手动切自动时先等它归零再继续推进
+        /// <summary>
+        /// "全盘完成"事件只触发一次的闸门
+        /// </summary>
         private bool sequenceCompletionRaised;                    // "全盘完成"事件只触发一次的闸门
+        /// <summary>
+        /// 当前工序是否已执行过"激活工序"（主按钮事件+首帧冻结）
+        /// </summary>
         private bool isCurrentMainPrepared;                      // 当前工序是否已执行过"激活工序"（主按钮事件+首帧冻结）
 
         // —— 缓存区 ——
+        /// <summary>
+        ///  按钮→视觉组件
+        /// </summary>
         private readonly Dictionary<Button, SequentialButtonVisual> visualCache = new Dictionary<Button, SequentialButtonVisual>(); // 按钮→视觉组件
+        /// <summary>
+        /// 按钮→已注册的监听器（OnDestroy 精确反注册）
+        /// </summary>
         private readonly Dictionary<Button, UnityAction> buttonListeners = new Dictionary<Button, UnityAction>();                 // 按钮→已注册的监听器（OnDestroy 精确反注册）
+
+        // —— 子程序运行时状态 ——
+        /// <summary>
+        /// (工序索引, 段首下标) → 该段已完成的循环遍数。
+        /// 每一段子程序（连续的特殊步骤排）有自己独立的计数器，段与段互不串扰——
+        /// 第一段跑完 5 遍后，第二段（无论是否先点它的 M98）都从自己的第 1 遍开始。
+        /// </summary>
+        private readonly Dictionary<(int mainIndex, int segStart), int> subroutineLoopCounters = new Dictionary<(int, int), int>();
+        /// <summary>
+        /// 循环回头目标：≥0 表示下一步应跳回子程序第一个步骤（覆盖默认的 +1 推进）
+        /// </summary>
+        private int nextSubIndexOverride = -1;    // 循环回头目标：≥0 表示下一步应跳回子程序第一个步骤（覆盖默认的 +1 推进）
 
         // 只读状态出口（回归测试脚本会读取这些值做断言）
         public OperationMode CurrentMode => currentMode;
@@ -419,6 +468,89 @@ namespace UI.SequentialSystem
             }
         }
 
+        // ============================ 子程序辅助 ============================
+
+        /// <summary>
+        /// 读取某工序某一段子程序当前的循环计数（已完成的遍数，默认 0）。
+        /// 公开供外部（UI 显示、回归测试）读取。
+        /// </summary>
+        public int GetSubroutineLoopCounter(int mainIndex, int segmentStart) =>
+            subroutineLoopCounters.TryGetValue((mainIndex, segmentStart), out int value) ? value : 0;
+
+        /// <summary>
+        /// 本步骤所在"连续子程序段"的第一个下标（向前走，直到遇到非子程序步骤）
+        /// </summary>
+        private static int SubroutineSegmentStart(MainButtonGroup group, int index)
+        {
+            int start = index;
+            var subs = group?.subButtons;
+            if (subs == null) return start;
+            for (int i = index - 1; i >= 0; i--)
+            {
+                var cfg = subs[i];
+                if (cfg == null || !cfg.isSubroutineStep) break;
+                start = i;
+            }
+            return start;
+        }
+
+        /// <summary>
+        /// 本步骤所在"连续子程序段"的最后一个下标（向后走，直到遇到非子程序步骤）
+        /// </summary>
+        private static int SubroutineSegmentEnd(MainButtonGroup group, int index)
+        {
+            int end = index;
+            var subs = group?.subButtons;
+            if (subs == null) return end;
+            for (int i = index + 1; i < subs.Count; i++)
+            {
+                var cfg = subs[i];
+                if (cfg == null || !cfg.isSubroutineStep) break;
+                end = i;
+            }
+            return end;
+        }
+
+        /// <summary>
+        /// 从本段第一个步骤向前找最近的"子程序调用按钮"，返回它配置的 L 值（至少 1）。
+        /// 段前没有特殊子按钮的启动按钮时默认 1 遍（不回头）——支持一个工序里多段子程序各带各的 L。
+        /// </summary>
+        private static int SubroutineLoopTarget(MainButtonGroup group, int segmentStart)
+        {
+            var subs = group?.subButtons;
+            if (subs == null || segmentStart <= 0) return 1;
+            for (int i = segmentStart - 1; i >= 0; i--)
+            {
+                var cfg = subs[i];
+                if (cfg != null && cfg.isSubroutineCall)
+                    return Mathf.Max(1, cfg.subroutineLoopCount);
+            }
+            return 1;
+        }
+
+        /// <summary>
+        /// 从 fromIndex 起向后找第一个"子程序步骤"的下标——即本 M98 之后最近一段的段首。
+        /// 找不到返回 -1（M98 后面没有子程序段时，重置操作自然跳过）。
+        /// </summary>
+        private static int FindNextSegmentStart(MainButtonGroup group, int fromIndex)
+        {
+            var subs = group?.subButtons;
+            if (subs == null) return -1;
+            for (int i = Mathf.Max(0, fromIndex); i < subs.Count; i++)
+                if (subs[i] != null && subs[i].isSubroutineStep) return i;
+            return -1;
+        }
+
+        /// <summary>清掉某工序全部子程序段的循环计数（进入该工序时调用，对应"程序从头执行"）</summary>
+        private void ClearGroupSubroutineCounters(int mainIndex)
+        {
+            // 先收集再删除：不能在遍历 Keys 的同时修改字典
+            var stale = new List<(int, int)>();
+            foreach (var key in subroutineLoopCounters.Keys)
+                if (key.mainIndex == mainIndex) stale.Add(key);
+            foreach (var key in stale) subroutineLoopCounters.Remove(key);
+        }
+
         // ============================ 模式切换 ============================
 
         /// <summary>
@@ -539,9 +671,11 @@ namespace UI.SequentialSystem
                 }
 
                 // 阶段②：当前工序还有未执行的步骤 → 推进下一步
+                //（子程序循环未计满时 nextSubIndexOverride 指向回头目标，否则按 +1 顺序）
                 if (!isCurrentSubSequenceFinished)
                 {
-                    ExecuteSubButtonStep(currentMainIndex, currentSubIndex + 1);
+                    int nextSub = nextSubIndexOverride >= 0 ? nextSubIndexOverride : currentSubIndex + 1;
+                    ExecuteSubButtonStep(currentMainIndex, nextSub);
                     continue;
                 }
 
@@ -673,6 +807,11 @@ namespace UI.SequentialSystem
             var currentGroup = mainButtonGroups[currentMainIndex];
             if (currentGroup == null) return;
 
+            // 进入工序即清掉该工序全部段的循环计数
+            //（对应"程序从头执行"；各段的 M98 调用按钮执行时还会再清零自己那一段）
+            ClearGroupSubroutineCounters(mainIndex);
+            nextSubIndexOverride = -1;
+
             // 没有子按钮的"空工序"视为立即完成（自动播放会直接跳到下一道）
             bool hasSub = currentGroup.subButtons != null && currentGroup.subButtons.Count > 0;
             isCurrentSubSequenceFinished = !hasSub;
@@ -750,13 +889,60 @@ namespace UI.SequentialSystem
                 return;
             }
 
+///子程序记录===========================================================================
             // 跨工序点击（手动自由模式）：先补一次工序激活，保证面板/模型就位
             if (currentMainIndex != mainIndex) ExecuteMainButtonStep(mainIndex);
+
+            // 每次执行都重算"下一步指向"；回头标记由下方子程序循环逻辑按需重新设置
+            nextSubIndexOverride = -1;
+
+            // 计算本步骤所属"连续段"的段首（子程序步骤才有段，其余为 -1）。
+            // 循环计数按段隔离：每段自己的遍数互不串扰
+            int mySegStart = subConfig.isSubroutineStep ? SubroutineSegmentStart(currentGroup, subIndex) : -1;
+
+            // 记录执行本步骤时"本段"的循环遍数（用于选取"本遍动画"与测算时长）
+            int loopIndexAtExecution = mySegStart >= 0 ? GetSubroutineLoopCounter(mainIndex, mySegStart) : 0;
+
+            // [调试] 每次执行子程序（特殊）步骤时打印当前是第几遍（L 取自本段前面的 M98）
+            if (subConfig.isSubroutineStep)
+            {
+                int debugTarget = SubroutineLoopTarget(currentGroup, mySegStart);
+                Debug.Log($"[子程序] 工序{mainIndex} '{currentGroup.mainButton?.name}' 的特殊按钮 '{subConfig.button?.name}' —— 当前第 {loopIndexAtExecution + 1} 遍（本段共 {debugTarget} 遍）", this);
+            }
+
+            //子程序调用按钮：执行即清零"它之后最近一段"的循环计数
+            //（对应"调用子程序，子程序从第一遍开始"；各段计数独立，
+            //  即使不点 M98 直接点下一段的步骤，也不会继承上一段的遍数）
+            if (subConfig.isSubroutineCall)
+            {
+                int nextSegStart = FindNextSegmentStart(currentGroup, subIndex + 1);
+                if (nextSegStart >= 0)
+                {
+                    subroutineLoopCounters[(mainIndex, nextSegStart)] = 0;
+                }
+            }
 
             // 推进游标；点到最后一个步骤时标记本工序完成
             currentMainIndex = mainIndex;
             currentSubIndex = subIndex;
             isCurrentSubSequenceFinished = subIndex == currentGroup.subButtons.Count - 1;
+
+            // 子程序收尾：本步是它所在"连续段"的最后一个步骤时，已完成遍数 +1；
+            // 未计满本段 M98 配置的 L 值 → 工序不算完成，下一步跳回本段第一个步骤
+            //（按连续段识别，一个工序里可以有多段子程序各循环各的，互不越界）
+            if (subConfig.isSubroutineStep && subIndex == SubroutineSegmentEnd(currentGroup, subIndex))
+            {
+                int segStart = mySegStart;   // 本段段首（上面已算好）
+                int loopTarget = SubroutineLoopTarget(currentGroup, segStart);
+                int loopNow = loopIndexAtExecution + 1;
+                subroutineLoopCounters[(mainIndex, segStart)] = loopNow;
+                if (loopNow < loopTarget)
+                {
+                    isCurrentSubSequenceFinished = false;
+                    nextSubIndexOverride = segStart;
+                }
+            }
+
             // 只要没回到"最后一道工序的最后一步"，完成事件闸门保持可触发状态
             if (mainIndex != mainButtonGroups.Count - 1 || !isCurrentSubSequenceFinished)
                 sequenceCompletionRaised = false;
@@ -775,8 +961,26 @@ namespace UI.SequentialSystem
             // 步骤级事件（Inspector 里配置：切换剖面图、播放音效等）
             subConfig.onClicked?.Invoke();
 
-            // 播放该步动画：speed=1 确保之前的"首帧冻结"被解除，从头正常播放
-            if (subConfig.enableAnimation)
+            // 播放该步动画：speed=1 确保之前的"首帧冻结"被解除，从头正常播放。
+            // 子程序步骤优先走"按遍数区分"的动画列表：当前第几遍播第几个条目
+            //（超出列表数量时重复最后一个条目），从而实现"每走完一遍，动画全部切换"
+            if (subConfig.isSubroutineStep && subConfig.loopAnimations != null && subConfig.loopAnimations.Count > 0)
+            {
+                var entry = subConfig.loopAnimations[Mathf.Clamp(loopIndexAtExecution, 0, subConfig.loopAnimations.Count - 1)];
+                if (entry.targetAnimator != null && entry.targetAnimator.isActiveAndEnabled && !string.IsNullOrEmpty(entry.animStateName))
+                {
+                    entry.targetAnimator.speed = 1f;
+                    entry.targetAnimator.Play(entry.animStateName, 0, 0f);
+                    entry.targetAnimator.Update(0f);
+                }
+                if (entry.secAnimator != null && entry.secAnimator.isActiveAndEnabled && !string.IsNullOrEmpty(entry.secAnimStateName))
+                {
+                    entry.secAnimator.speed = 1f;
+                    entry.secAnimator.Play(entry.secAnimStateName, 0, 0f);
+                    entry.secAnimator.Update(0f);
+                }
+            }
+            else if (subConfig.enableAnimation)
             {
                 if (subConfig.targetAnimator != null && subConfig.targetAnimator.isActiveAndEnabled && !string.IsNullOrEmpty(subConfig.animStateName))
                 {
@@ -793,8 +997,11 @@ namespace UI.SequentialSystem
             }
 
             // 记录本步骤总时长（动画实际时长+过渡延迟）：
-            // 自动模式下它决定推进节奏，也在切手动时被保留用于"接续等待"
-            remainingStepDuration = subConfig.GetTotalStepDuration();
+            // 自动模式下它决定推进节奏，也在切手动时被保留用于"接续等待"。
+            // 子程序步骤按"本遍动画"测算，其余沿用基础测算
+            remainingStepDuration = (subConfig.isSubroutineStep && subConfig.loopAnimations != null && subConfig.loopAnimations.Count > 0)
+                ? subConfig.GetSubroutineStepDuration(loopIndexAtExecution)
+                : subConfig.GetTotalStepDuration();
             onSubButtonCompleted?.Invoke(mainIndex, subIndex);
 
             UpdateAllButtonStates();
@@ -866,8 +1073,11 @@ namespace UI.SequentialSystem
             }
             else
             {
-                // 严格顺序：只接受"当前工序的下一个步骤"
-                if (mainIndex == currentMainIndex && subIndex == currentSubIndex + 1)
+                // 严格顺序：只接受"下一步"；子程序循环未计满时"下一步"是回头目标
+                bool isNextStep = nextSubIndexOverride >= 0
+                    ? subIndex == nextSubIndexOverride
+                    : subIndex == currentSubIndex + 1;
+                if (mainIndex == currentMainIndex && isNextStep)
                 {
                     ExecuteSubButtonStep(mainIndex, subIndex);
                     CheckOverallCompletion();
@@ -908,6 +1118,10 @@ namespace UI.SequentialSystem
             sequenceCompletionRaised = false;
             remainingStepDuration = 0f;
             isCurrentMainPrepared = false;
+
+            // 子程序循环状态全部归零（ExecuteMainButtonStep(0) 还会重置第 0 道工序的计数）
+            subroutineLoopCounters.Clear();
+            nextSubIndexOverride = -1;
 
             // 收集所有步骤动画涉及的 SmoothAxisRotator（演示图/剖面图上的自转组件）
             var rotators = new HashSet<VisualUtils.SmoothAxisRotator>();
@@ -984,7 +1198,11 @@ namespace UI.SequentialSystem
                         if (subConfig == null || subConfig.button == null) continue;
 
                         bool isSelectedSub = (isCurrentMain && s == currentSubIndex);
-                        bool isNextSubUnlocked = (isCurrentMain && s == currentSubIndex + 1);
+                        // 严格模式的解锁目标：子程序循环中是"回头目标"，其余为当前步骤 +1
+                        bool isNextSubUnlocked = isCurrentMain &&
+                            (nextSubIndexOverride >= 0
+                                ? s == nextSubIndexOverride
+                                : s == currentSubIndex + 1);
 
                         bool subInteractable = allowFreeClickInManual || isNextSubUnlocked;
 
