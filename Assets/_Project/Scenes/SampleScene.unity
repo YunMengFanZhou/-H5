@@ -1146,7 +1146,7 @@ GameObject:
   - component: {fileID: 124719984}
   - component: {fileID: 124719983}
   m_Layer: 0
-  m_Name: "Camera-\u5256\u9762\u56FERT"
+  m_Name: "Camera-\u4FEF\u89C6\u56FERT"
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1212,7 +1212,7 @@ Transform:
   m_GameObject: {fileID: 124719981}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0.7071068, z: -0.7071068, w: 0}
-  m_LocalPosition: {x: -516.26, y: 46.83, z: 0.03}
+  m_LocalPosition: {x: -516.26, y: 120, z: 0.03}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -6194,6 +6194,18 @@ MonoBehaviour:
       onClicked:
         m_PersistentCalls:
           m_Calls: []
+    - button: {fileID: 1811448374}
+      enableAnimation: 0
+      targetAnimator: {fileID: 0}
+      animStateName: StateName
+      animationClip: {fileID: 0}
+      fallbackAnimDuration: 1
+      extraTransitionDelay: 0.5
+      secAnimator: {fileID: 0}
+      secAnimStateName: SecStateName
+      onClicked:
+        m_PersistentCalls:
+          m_Calls: []
     - button: {fileID: 1960054008}
       enableAnimation: 0
       targetAnimator: {fileID: 0}
@@ -6674,7 +6686,7 @@ MonoBehaviour:
       - targetAnimator: {fileID: 645450742}
         animStateName: 
         secAnimator: {fileID: 919132148916404483}
-        secAnimStateName: SecStateName
+        secAnimStateName: 
         onPassEvent:
           m_PersistentCalls:
             m_Calls: []
@@ -17525,7 +17537,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   axis: 1
-  targetSpeed: 400
+  targetSpeed: 600
   space: 1
   smoothTime: 0.5
   animatorOverridesRotation: 1
@@ -30848,7 +30860,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: -14233402512916198, guid: ff794f130793f9e43ac600ecfafc4694, type: 3}
+  - {fileID: 2100000, guid: 48a47f47933bc0e4dbe4078205c36e71, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -38158,7 +38170,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: -14233402512916198, guid: ff794f130793f9e43ac600ecfafc4694, type: 3}
+  - {fileID: 2100000, guid: 48a47f47933bc0e4dbe4078205c36e71, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -44288,7 +44300,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   axis: 1
-  targetSpeed: 3500
+  targetSpeed: 600
   space: 1
   smoothTime: 0.5
   animatorOverridesRotation: 1
@@ -44745,7 +44757,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 2df3eef9dc4ff4d4ea15462e03a423d2, type: 2}
+  - {fileID: 2100000, guid: 48a47f47933bc0e4dbe4078205c36e71, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

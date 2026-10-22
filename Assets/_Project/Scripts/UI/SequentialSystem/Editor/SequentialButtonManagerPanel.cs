@@ -205,6 +205,13 @@ namespace UI.SequentialSystem
 
             EditorGUILayout.Space();
 
+            // 辅助工具在独立窗口中预览和应用，主面板只留一个入口。
+            if (GUILayout.Button("动画绑定与检查…", EditorStyles.miniButton))
+            {
+                serializedObject.ApplyModifiedProperties();
+                SequentialAnimationToolsWindow.Open((SequentialButtonManager)target, groupIndex);
+            }
+
             // TextField 的返回值是最新输入；保存到 stepSearch 以供下方过滤。
             // 搜索只影响列表显示，不会删掉配置，也不会改变步骤的真实顺序。
             stepSearch = EditorGUILayout.TextField("搜索按钮名称", stepSearch);
@@ -494,7 +501,7 @@ namespace UI.SequentialSystem
         /// <param name="prefix">输入：当前路径前缀，含末尾点，如“Base Layer.”。</param>
         /// <param name="into">输入兼输出：将找到的状态路径追加到此列表，不清空已有内容。</param>
         /// <remarks>无返回值。递归意味着子状态机仍调用本方法，直到没有更深层节点。</remarks>
-        private static void CollectStates(AnimatorStateMachine machine, string prefix, List<string> into)
+        internal static void CollectStates(AnimatorStateMachine machine, string prefix, List<string> into)
         {
             foreach (var state in machine.states) into.Add(prefix + state.state.name);
             foreach (var child in machine.stateMachines) CollectStates(child.stateMachine, prefix + child.stateMachine.name + ".", into);
@@ -564,6 +571,9 @@ namespace UI.SequentialSystem
         {
             original = GUILayout.Toolbar(original ? 1 : 0, new[] { "调用动画配置", "原始面板" }) == 1;
             if (original) { DrawDefaultInspector(); return; }
+            using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode || ((SubroutineController)target).GetComponent<SequentialButtonManager>() == null))
+                if (GUILayout.Button("动画绑定与检查…", EditorStyles.miniButton))
+                    SequentialAnimationToolsWindow.Open(((SubroutineController)target).GetComponent<SequentialButtonManager>());
             serializedObject.Update();
             using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
             {

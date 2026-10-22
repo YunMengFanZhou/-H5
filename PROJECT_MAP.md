@@ -104,6 +104,12 @@
 
 ## 验证入口与修改注意
 
+- 2026-10-22 Inspector 空目标清理：本轮在内存中发现 4 个 HideAndDontSave 内置 Editor 的 targets 全部已销毁（GameObjectInspector、TransformInspector、MeshRendererEditor、GenericInspector），与启动/域重载阶段的内置 Inspector 堆栈对应；已清理。新增 `Assets/Editor/InspectorReferenceCleanup.cs`，在域重载前/退出前清理同类残留，加载后延迟复查；仅处理上述内置类型且目标数组非空、全部失效的实例，不清 Console、不改选择/布局/场景，不处理仍含有效目标的多选检查器。独立预览场景 7 项检查通过，报告 `Temp/InspectorReferenceCleanupRegression.txt`；已验证本次脚本重载，尚未关闭并重新启动整个编辑器。
+
+- 动画工具窗口布局：单独设置 ExpandHeight 没有解决列表只占最小高度的问题；现由 `BeginContentList` 按窗口实际高度减去头部实测起点和底部预留空间，显式设置滚动区高度。长文本仍使用自适应换行的 GUILayout.Label。2026-10-22 本轮通过 Unity Layout/Repaint 实测：480×650/480×800 窗口中，检查列表高度 425/575，匹配列表高度 309/459，底部预留分别为 6/40。窗口最小 480×480；未修改实际教学配置。
+
+- 2026-10-22 动画绑定与检查第一版：Manager 步骤面板及 SubroutineController 面板增加“动画绑定与检查…”入口，独立窗口 `Editor/SequentialAnimationToolsWindow.cs` 负责界面，`Editor/SequentialAnimationBindingTools.cs` 负责收集、匹配、检查与写回。按工序或全部范围扫描普通步骤/调用表；备用双 Animator 仅填空引用，关键词优先已有状态名，其次另一侧状态名，再取按钮名。唯一候选生成建议，多候选手选；默认只填空状态，应用勾选项才写现有字段，支持一次撤销、Prefab 覆盖，拒绝失效预览；不改播放开关、步骤顺序或运行代码。检查提示包含空引用/状态、控制器、无效/重名短状态、双视图名称差异（后者仅待核对）。本轮 Unity 独立预览场景 16 项定向检查通过，报告 `Temp/AnimationBindingToolRegression.txt`；真实 SampleScene 只读扫描 222 侧动画、31 条待核对（含有意留空项，不等于 31 个错误），报告 `Temp/AnimationBindingSceneAudit.txt`。工具窗口已打开；未应用真实配置或保存场景。
+
 - 2026-10-22 手动步骤姿态定位：Manager 在当前步骤事件执行后、播放目标动画前调用 `RestoreManualStepStartPose`。按当前工序的逻辑调用链采样前置动画结束姿态；子程序按当前调用分配表定位，忽略扁平列表中重复的共享步骤。不补触发历史 UnityEvent，不自动恢复由历史事件修改的显隐/材质等非动画状态；自动运行不走此还原路径。定向检查菜单为 `Tools/数控演示/检查手动步骤姿态`，在独立预览场景验证双动画器、中途切换、回点与跨遍定位，报告 `Temp/ManualStepPoseRegression.json`。全场景回归仍使用已有 SequentialSceneRegression，其固定工序/步骤数量断言需与最新教学内容核对。
 - 手动调用装载的姿态复位：共用入口为 `RestoreManualPose`（原两参数 `RestoreManualStepStartPose` 保留给定向检查）。点击调用成功装载后，恢复该遍开始前的流程姿态；既停止旧调用独有的动画器，也恢复新调用涉及的动画器。点击第一次调用回到首遍起点，点击第二次调用回到第一遍结束姿态；折叠分支仍提前返回，不复位，自动运行保持原推进逻辑。
 - 手动循环入口（L5/L3）：同样走 `RestoreManualPose`，本步事件执行后清理后续残留，并按完整前置流程（含前置工序、各遍调用）采样结束姿态。入口前普通步骤即使关闭动画播放，只要配置参考动画仍可用于检查点；转速沿用步骤定位恢复。自动模式保留原 `RestoreGroupCheckpointPose`，组展开/收起规则不变。2026-10-22 本轮 Unity 独立预览回归重跑为 18 项通过，新增 L5、L3、L3 回点 L5 三项；这是本轮结果，不等同于完整教学场景播放验证。
