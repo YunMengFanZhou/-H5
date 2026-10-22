@@ -13,14 +13,14 @@
       }
     },
     "cn.tuanjie.codely.bridge": {
-      "version": "https://cnb.cool/unity/codely/cn.tuanjie.codely.bridge.git#1.0.85",
+      "version": "https://cnb.cool/unity/codely/cn.tuanjie.codely.bridge.git#1.0.87",
       "depth": 0,
       "source": "git",
       "dependencies": {
         "com.unity.ext.nunit": "1.0.6",
         "com.unity.ugui": "1.0.0"
       },
-      "hash": "b6197c6de7371deebefa52ab32939a1dccad8662"
+      "hash": "4f6a45d8672c04b553ef3673791c5d027d9de8c8"
     },
     "com.unity.2d.sprite": {
       "version": "1.0.0",

@@ -1,5 +1,7 @@
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.UI;
 
 // ============================================================================
 // SequentialButtonManagerEditor —— SequentialButtonManager 的编辑器扩展层
@@ -56,9 +58,14 @@ namespace UI.SequentialSystem
     /// </remarks>
     [CustomEditor(typeof(SequentialButtonManager))]
     [CanEditMultipleObjects]
-    public class SequentialButtonManagerEditor : Editor
+    public partial class SequentialButtonManagerEditor : Editor
     {
         public override void OnInspectorGUI()
+        {
+            DrawConfigurationInspector();
+        }
+
+        private void DrawLegacyInspector()
         {
             serializedObject.Update();   // 拉取目标对象的最新序列化数据
 
@@ -78,12 +85,30 @@ namespace UI.SequentialSystem
             }
             GUI.backgroundColor = Color.white;   // 还原背景色，别影响后面的字段绘制
 
+            // —— 橙色按钮：一键获取子程序按钮（按名字含"子程序"匹配，填到各子程序定义的显示清单）——
+            EditorGUILayout.Space(4);
+            GUI.backgroundColor = new Color(0.95f, 0.65f, 0.2f);
+            if (GUILayout.Button("⚡ 一键获取子程序按钮 (按名字含「子程序」)", GUILayout.Height(32)))
+            {
+                foreach (var t in targets)
+                {
+                    if (t is SequentialButtonManager mgr)
+                    {
+                        AutoCollectSubroutineButtons(mgr);
+                    }
+                }
+            }
+            GUI.backgroundColor = Color.white;
+
             // —— 使用说明面板：三种触发途径写给使用者看 ——
             EditorGUILayout.HelpBox(
                 "【使用说明】\n" +
                 "1. 顶部绿色按钮：直接点击上方按钮即可自动完成下属子按钮匹配。\n" +
                 "2. 快捷菜单：右键 Inspector 组件标题选择 '⚡ 一键自动索引下属子按钮'。\n" +
-                "3. 顶部菜单栏：在 Unity 菜单栏点击 'Tools -> ⚡ 一键自动索引下属子按钮'。",
+                "3. 顶部菜单栏：在 Unity 菜单栏点击 'Tools -> ⚡ 一键自动索引下属子按钮'。\n" +
+                "4. 橙色按钮：把名字含「子程序」的按钮收集进各子程序定义的『需要显示的按钮列表』\n" +
+                "   （按调用按钮的位置分段：每个调用按钮拿它自己和下一个调用按钮之间的那些）。\n" +
+                "   子程序本体（L 值/动画分配表/每遍事件）配置在 SubroutineController 组件上。",
                 MessageType.Info);
             EditorGUILayout.Space(6);
 
@@ -123,5 +148,115 @@ namespace UI.SequentialSystem
                 mgr.AutoIndexSubButtons();
             }
         }
+
+        /// <summary>
+        /// 一键获取子程序按钮：对控制器里的每个子程序定义，按"调用按钮的位置"收集
+        /// 名字含「子程序」的节点（按钮及其父容器）填进它的 showOnCallNodes 清单——
+        /// 每个调用按钮拿【它自己】和【下一个调用按钮】之间的那些，多段互不混淆。
+        /// </summary>
+        private static void AutoCollectSubroutineButtons(SequentialButtonManager mgr)
+        {
+            var controller = mgr.GetComponent<SubroutineController>();
+            if (controller == null)
+            {
+                EditorUtility.DisplayDialog("提示", "该管理器上没有 SubroutineController 组件。\n请先点蓝色按钮『迁移旧子程序配置到控制器』。", "确定");
+                return;
+            }
+            controller.BuildIndex();
+            var defs = controller.Subroutines;
+            if (defs == null || defs.Count == 0)
+            {
+                EditorUtility.DisplayDialog("提示", "控制器的子程序列表为空，请先点蓝色按钮迁移。", "确定");
+                return;
+            }
+
+            var groups = mgr.GetMainButtonGroups();
+            Undo.RecordObject(controller, "Auto Collect Subroutine Buttons");
+
+            int filledCalls = 0;
+            int matchedTotal = 0;
+            foreach (var def in defs)
+            {
+                if (def == null || def.callButton == null) continue;
+
+                // 找调用按钮所在分组的步骤列表和下标
+                int callIdx = -1;
+                List<SubButtonConfig> subs = null;
+                foreach (var g in groups)
+                {
+                    if (g?.subButtons == null) continue;
+                    for (int i = 0; i < g.subButtons.Count; i++)
+                    {
+                        if (g.subButtons[i] != null && g.subButtons[i].button == def.callButton)
+                        {
+                            callIdx = i;
+                            subs = g.subButtons;
+                            break;
+                        }
+                    }
+                    if (callIdx >= 0) break;
+                }
+                if (callIdx < 0) continue;
+
+                // 右边界：同组内、位置在调用按钮之后的其他定义的调用按钮里最近的一个
+                int nextCallIndex = subs.Count;
+                foreach (var other in defs)
+                {
+                    if (other == null || other == def || other.callButton == null) continue;
+                    for (int j = callIdx + 1; j < subs.Count; j++)
+                    {
+                        if (subs[j] != null && subs[j].button == other.callButton)
+                        {
+                            nextCallIndex = Mathf.Min(nextCallIndex, j);
+                            break;
+                        }
+                    }
+                }
+
+                // 收集辖区 (callIdx, nextCallIndex) 内名字含"子程序"的节点：
+                //   ① 子程序按钮本身（subButtons 引用的）
+                //   ② 它们的父容器（如"子程序代码"整块——激活容器 = 整块出现，隐藏容器 = 整块消失）
+                var list = new List<GameObject>();
+                for (int j = callIdx + 1; j < nextCallIndex; j++)
+                {
+                    var s = subs[j];
+                    if (s?.button == null) continue;
+                    if (!s.button.gameObject.name.Contains("子程序")) continue;
+
+                    if (!list.Contains(s.button.gameObject)) list.Add(s.button.gameObject);
+                    // 向上收集名字含"子程序"的父容器（去重）——容器隐藏/显示时整块生效
+                    var walk = s.button.transform.parent;
+                    while (walk != null && walk.name.Contains("子程序"))
+                    {
+                        if (!list.Contains(walk.gameObject)) list.Add(walk.gameObject);
+                        walk = walk.parent;
+                    }
+                }
+                if (list.Count == 0) continue;
+
+                def.showOnCallNodes = list;
+                filledCalls++;
+                matchedTotal += list.Count;
+                Debug.Log($"[子程序节点收集] '{def.callButton.name}' ← {list.Count} 个节点");
+            }
+
+            EditorUtility.SetDirty(controller);
+            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(mgr.gameObject.scene);
+            if (filledCalls == 0)
+            {
+                EditorUtility.DisplayDialog("未匹配到",
+                    "没有为任何子程序定义填充清单。\n" +
+                    "请确认：\n" +
+                    "1. 子程序按钮的 GameObject 名字里含「子程序」三个字；\n" +
+                    "2. 子程序列表已有定义（蓝色按钮迁移或手动添加）；\n" +
+                    "3. 子程序按钮已通过绿色按钮索引进分组列表。", "确定");
+            }
+            else
+            {
+                EditorUtility.DisplayDialog("一键获取完成",
+                    $"共为 {filledCalls} 个调用按钮填充了显示清单（合计 {matchedTotal} 个按钮）。", "确定");
+            }
+        }
+
     }
 }

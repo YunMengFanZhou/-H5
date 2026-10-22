@@ -37,6 +37,9 @@ public class ProgramDisplayController : MonoBehaviour
 
     private Coroutine resizeCoroutine;
 
+    /// <summary>UpdateDisplayText 被调用的累计次数（回归检查用它断言"点一次步骤说明更新一次"）</summary>
+    public int UpdateCount { get; private set; }
+
     private void Awake()
     {
         if (frameContainer == null) frameContainer = GetComponent<RectTransform>();
@@ -65,6 +68,7 @@ public class ProgramDisplayController : MonoBehaviour
             Debug.LogError("[ProgramDisplayController] 请确保在 Inspector 中正确赋值 displayTMP 和 frameContainer！", this);
             return;
         }
+        UpdateCount++;
 
         // 1. 更新 TextMeshPro 内容
         displayTMP.text = newText;

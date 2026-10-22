@@ -117,26 +117,8 @@ namespace UI.SequentialSystem
         public UnityEvent onClicked;                       // Inspector 里挂：切换剖面、播音效等
 
         // ==================== 子程序调用设置 ====================
-        // 语义对照真实数控：特使子按钮按钮调用子程序（L 值就写在调用指令上，如 M98 P1001 L5），
-        // 被标记为"子程序步骤"的连续一排按钮就是该调用的子程序体；
-        // 一个工序里可以有多段子程序（多个 M98 各带各的 L 值），
-        // 每段按自己代码的 L 值自动回头重播，每遍播各自的动画。
-
-        [InspectorLabel("特殊子程序调用按钮")]
-        [Tooltip("勾选后：本按钮被点击/执行时，会把所在工序的子程序循环计数器清零（对应调用特殊子程序，循环从头开始）")]
-        public bool isSubroutineCall;
-
-        [InspectorLabel("循环次数(L)")]
-        [Tooltip("子程序体自动回头重播的总遍数，对应 M98 P____ L_ 中的 L 值。仅当本按钮被勾选为『子程序调用按钮』时生效；循环范围是本按钮之后最近的一段连续子程序步骤")]
-        public int subroutineLoopCount = 1;   // L 值：跟着特殊调用按钮走，一个工序里可有多段不同 L 的子程序
-
-        [InspectorLabel("特殊子程序步骤")]
-        [Tooltip("勾选后：本按钮属于子程序体（特殊步骤），动画按循环计数器从下方列表中选取第 N 个")]
-        public bool isSubroutineStep;
-
-        [InspectorLabel("按遍数区分的动画列表")]
-        [Tooltip("第 N 遍循环播放列表中第 N 个动画（超出数量时重复最后一个）。仅子程序步骤生效；列表为空时回退到上方基础动画字段")]
-        public List<SubButtonLoopAnimation> loopAnimations = new List<SubButtonLoopAnimation>();
+        // 特殊子按钮（M98 子程序）的配置已迁往同目录 SubroutineController 组件的
+        // "子程序列表"——以调用按钮为中心一处看全：L 循环次数/显示清单/动画分配表。
 
         /// <summary>
         /// 计算本步骤的"总停留时长"= 动画实际播放时长 + 额外过渡延迟。
@@ -167,42 +149,12 @@ namespace UI.SequentialSystem
         }
 
         /// <summary>
-        /// 特殊子程序步骤的时长测算：按"当前是第几遍"选取 loopAnimations 中对应的动画条目测量。
-        /// 无条目时回退到基础动画字段的时长（GetTotalStepDuration）。
-        /// 与 GetTotalStepDuration 的另一处不同：配置了循环动画列表就视为启用动画，
-        /// 不再要求同时勾选 enableAnimation（避免双开关的配置陷阱）。
-        /// </summary>
-        public float GetSubroutineStepDuration(int loopIndex)
-        {
-            if (loopAnimations == null || loopAnimations.Count == 0)
-            {
-                return GetTotalStepDuration();
-            }
-
-            var entry = loopAnimations[Mathf.Clamp(loopIndex, 0, loopAnimations.Count - 1)];
-            float animDuration = 0f;
-            // 时长基准：优先用关联 Clip 的精确长度，否则用保底值
-            if (animationClip != null)
-            {
-                animDuration = animationClip.length;
-            }
-            else
-            {
-                animDuration = Mathf.Max(0f, fallbackAnimDuration);
-            }
-            // 主/次动画取较慢者（两套同时播，等最慢的）
-            animDuration = Mathf.Max(GetAnimatorDuration(entry.targetAnimator, entry.animStateName, animDuration),
-                GetAnimatorDuration(entry.secAnimator, entry.secAnimStateName, animDuration));
-
-            return Mathf.Max(0.05f, animDuration + extraTransitionDelay);
-        }
-
-        /// <summary>
         /// 从运行中的 Animator 读取"当前状态的实际播放时长"（秒）。
         /// 比 clip.length 更准：它会扣除状态机上 5/10 倍加速的影响。
         /// 任何一步拿不到可靠数据都返回调用方给的 fallback，绝不阻塞自动流程。
+        /// （public：SubroutineController 的时长测算也复用此方法）
         /// </summary>
-        private static float GetAnimatorDuration(Animator animator, string stateName, float fallback)
+        public static float GetAnimatorDuration(Animator animator, string stateName, float fallback)
         {
             // 三种直接回退：组件缺失 / 未激活 / 没挂控制器
             if (animator == null || !animator.isActiveAndEnabled || animator.runtimeAnimatorController == null)
@@ -227,31 +179,6 @@ namespace UI.SequentialSystem
             if (float.IsInfinity(state.length) || float.IsNaN(state.length)) return fallback;
             return animator.speed > 0.0001f ? state.length / animator.speed : fallback;
         }
-    }
-
-    /// <summary>
-    /// 特殊子程序步骤"按执行遍数区分"的一个动画条目。
-    /// 第 N 遍循环播放列表中第 N 个条目；每个条目独立配置主/次 Animator 与状态名，
-    /// 从而实现"每走完一遍子程序，整排特殊步骤的动画全部切换"。
-    /// </summary>
-    [Serializable]
-    public class SubButtonLoopAnimation
-    {
-        [InspectorLabel("目标 Animator")]
-        [Tooltip("本遍循环播放的主 Animator（演示图），可选")]
-        public Animator targetAnimator;
-
-        [InspectorLabel("动画状态名称")]
-        [Tooltip("本遍循环播放的状态名 (调用 Animator.Play)")]
-        public string animStateName = "StateName";
-
-        [InspectorLabel("次级Animator")]
-        [Tooltip("本遍循环播放的次级 Animator（剖面图），可选")]
-        public Animator secAnimator;
-
-        [InspectorLabel("次级动画状态名称")]
-        [Tooltip("本遍循环播放的次级状态名 (调用 Animator.Play)")]
-        public string secAnimStateName = "SecStateName";
     }
 
     /// <summary>

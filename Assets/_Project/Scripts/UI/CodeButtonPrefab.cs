@@ -20,6 +20,11 @@ public class CodeButtonPrefab : MonoBehaviour
     private ProgramDisplayController displayController;
     private SequentialButtonManager sequenceOwner;
 
+    // 全部代码按钮共享的显示控制器缓存：几十个按钮的初始化不再各跑一次
+    // 全场景 FindAnyObjectByType（H5 首屏加载的确定性开销）。
+    // Unity 的 == null 语义让场景卸载后的销毁引用自动判空 → 下次重查，天然自愈。
+    private static ProgramDisplayController sharedDisplayController;
+
     private void Awake()
     {
         button = GetComponent<Button>();
@@ -65,7 +70,10 @@ public class CodeButtonPrefab : MonoBehaviour
     {
         if (displayController == null)
         {
-            displayController = FindAnyObjectByType<ProgramDisplayController>();
+            // 先用共享缓存；没有或已被销毁（场景卸载）才做一次全场景查找
+            if (sharedDisplayController == null)
+                sharedDisplayController = FindAnyObjectByType<ProgramDisplayController>();
+            displayController = sharedDisplayController;
         }
     }
 

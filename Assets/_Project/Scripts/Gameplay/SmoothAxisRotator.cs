@@ -100,7 +100,7 @@ namespace VisualUtils
             if (animatorOverridesRotation)
             {
                 // 模式 A：强制代码夺权模式
-                // 无论 Animator 这一帧把物体转成了什么鬼样子，我们都直接用 initialLocalRotation 把它重置回去！
+                // 无论 Animator 这一帧把物体转成了什么鬼样子，直接用 initialLocalRotation 把它重置回去
 
                 if (space == Space.Self)
                 {
@@ -158,6 +158,18 @@ namespace VisualUtils
         }
 
         public void SetTargetSpeed(float speed) { targetSpeed = speed; }
+
+        /// <summary>
+        /// 手动定位流程时还原主轴状态：直接对齐转速，清除上一工步的加减速惯性。
+        /// 不修改旋转角度；模型姿态由对应 Animator 的起始帧或检查点负责。
+        /// </summary>
+        public void RestoreMotionState(float speed, bool rotating)
+        {
+            targetSpeed = speed;
+            isRotating = rotating;
+            currentSpeed = rotating ? speed : 0f;
+            speedVelocity = 0f;
+        }
 
         private Vector3 GetAxisVector(RotationAxis selectedAxis)
         {
