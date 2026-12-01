@@ -1,0 +1,14 @@
+fileFormatVersion: 2
+guid: aaa53e8d936c4bb29f357ccfb27576e6
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences:
+  - capMaterial: {fileID: 2100000, guid: dd4acaa6965048838be81579ef468e3c, type: 2}
+  - transparentShader: {fileID: 4800000, guid: a3d3e3bd816743c5ade503b55fff7aac, type: 3}
+  - previewShader: {fileID: 4800000, guid: 8af628ac399340dd9dad8af744f40d58, type: 3}
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData:
+  assetBundleName:
+  assetBundleVariant:

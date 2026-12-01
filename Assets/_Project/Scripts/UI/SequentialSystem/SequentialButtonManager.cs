@@ -350,6 +350,18 @@ namespace UI.SequentialSystem
         /// </summary>
         private readonly HashSet<Button> groupHighlight = new HashSet<Button>();
         private readonly SequenceRotationState rotationState = new SequenceRotationState();
+        // 集体高亮时游标留在调用按钮；这里只记录本遍尚待播放的分配步骤。
+        private SubroutineDefinition groupedCallInProgress;
+        private int nextGroupedAssignment;
+
+        private SubroutineDefinition CurrentGroupedCall
+        {
+            get
+            {
+                var definition = subroutineController?.CurrentDefinition;
+                return definition?.playbackMode == SubroutinePlaybackMode.HighlightTogether ? definition : null;
+            }
+        }
 
         /// <summary>
         /// 循环回头目标：≥0 表示下一步应跳回子程序第一个步骤（覆盖默认的 +1 推进）
@@ -395,6 +407,8 @@ namespace UI.SequentialSystem
         {
             // 与 Animator 的默认时间一致。切回手动后仍记录正在播放步骤的剩余时间。
             remainingStepDuration = Mathf.Max(0f, remainingStepDuration - Time.deltaTime);
+            if (groupedCallInProgress != null && remainingStepDuration <= 0f)
+                AdvanceGroupedCall();
         }
 
         private void OnDestroy()
@@ -600,7 +614,7 @@ namespace UI.SequentialSystem
             while (IsAutoPlayCurrent(version))
             {
                 // 从手动模式接续时，先等当前动作结束，避免立即覆盖尚未结束的动画。
-                while (remainingStepDuration > 0f && IsAutoPlayCurrent(version))
+                while ((remainingStepDuration > 0f || groupedCallInProgress != null) && IsAutoPlayCurrent(version))
                     yield return null;
                 if (!IsAutoPlayCurrent(version)) yield break;
 
@@ -755,6 +769,7 @@ namespace UI.SequentialSystem
         {
             if (mainIndex < 0 || mainIndex >= mainButtonGroups.Count) return;
 
+            groupedCallInProgress = null;
             // 重置该工序的推进状态（游标回到"未点任何步骤"）
             currentMainIndex = mainIndex;
             currentSubIndex = -1;
@@ -771,6 +786,8 @@ namespace UI.SequentialSystem
             nextSubIndexOverride = -1;
 
             // 进入工序：属于该工序的子程序计数清零 + 子程序按钮重新隐藏（需重新点 M98 才显示）
+            if (subroutineController?.CurrentDefinition?.directCall == true)
+                subroutineController.ResetCurrentCall();
             if (subroutineController != null) subroutineController.OnModuleEnter(currentGroup);
 
             // 切换工序：全部循环组收起（调用按钮容器回到关闭态，需重新点组入口按钮才展开）
@@ -860,6 +877,7 @@ namespace UI.SequentialSystem
 // 子程序记录（逻辑已拆分至 SubroutineController.cs）===========================================
             // 跨工序点击（手动自由模式）：先补一次工序激活，保证面板/模型就位
             if (currentMainIndex != mainIndex) ExecuteMainButtonStep(mainIndex);
+            var callDefinition = subroutineController != null ? subroutineController.DefinitionOf(subConfig.button) : null;
 
             // 循环组兜底展开：调用按钮/子程序按钮藏在"平时关闭"的容器里，
             // 自动播放或严格顺序模式会直接推进到它们——不先展开就会点到隐藏按钮。
@@ -867,7 +885,7 @@ namespace UI.SequentialSystem
             if (subroutineGroupController != null)
             {
                 // 入口步骤（btn-5_01/btn-6_02）：流程步骤 + 组管理（Z2 的同类，多点管理职责）
-                if (subroutineGroupController.IsEntryButton(subConfig.button))
+                if (callDefinition?.directCall != true && subroutineGroupController.IsEntryButton(subConfig.button))
                 {
                     // ① 原本启动的子程序复位（当前遍的块收起+作废）
                     if (subroutineController != null) subroutineController.ResetCurrentCall();
@@ -887,7 +905,7 @@ namespace UI.SequentialSystem
                 {
                     // 链按钮 = 调用按钮 或 已装载那一遍的子程序按钮
                     bool isChainButton = subroutineController != null &&
-                        (subroutineController.IsCallButton(subConfig.button) ||
+                        (callDefinition != null ||
                          subroutineController.IsStepButton(subConfig.button));
 
                     if (isChainButton)
@@ -911,11 +929,13 @@ namespace UI.SequentialSystem
             }
 
             // 每次执行都重算"下一步指向"；回头标记由下方子程序循环逻辑按需重新设置
+            int previousNextSub = nextSubIndexOverride;
             nextSubIndexOverride = -1;
 
             // 子程序钩子：调用按钮的三条规则（折叠当前/跨组收起/装载展开）
             SubroutineDefinition previousCallForPose = null;
-            if (subroutineController != null && subroutineController.IsCallButton(subConfig.button))
+            SubroutineDefinition groupedCall = null;
+            if (callDefinition != null)
             {
                 // 限制②（流程模型修正版）：点"其他"调用按钮 = 切换装载目标——
                 // 先把原本启动的子程序复位（当前遍的块收起+作废，跟点普通按钮一样），
@@ -930,47 +950,82 @@ namespace UI.SequentialSystem
                     if (subroutineGroupController != null)
                         subroutineGroupController.CloseGroupsExcept(subConfig.button);
                 }
+                if (callDefinition.directCall && subroutineGroupController != null &&
+                    subroutineGroupController.EntryOf(subConfig.button) == null && subroutineGroupController.HasAnyOpenGroup())
+                    subroutineGroupController.ResetAll();
 
                 bool loaded = subroutineController.HandleCallButton(subConfig.button, out var firstStep);
                 if (loaded)
                 {
                     // 展开路径：块已显示并排到按钮下方 → 重建布局 + 序列跳回第一个子程序步骤
                     TryForceRebuildGroupScrollView(currentGroup);
-                    if (firstStep != null) nextSubIndexOverride = FindSubIndexByButton(currentGroup, firstStep);
+                    groupedCall = CurrentGroupedCall;
+                    if (!callDefinition.directCall && groupedCall == null && firstStep != null)
+                        nextSubIndexOverride = FindSubIndexByButton(currentGroup, firstStep);
                 }
                 else
                 {
                     // 折叠路径：块已收起 → 取消该按钮高亮；不推进游标、不触发事件
                     //（序列保持原位，再点一次可重新展开）
+                    if (CurrentGroupedCall != null)
+                    {
+                        nextSubIndexOverride = previousNextSub;
+                        subroutineController.ResetCurrentCall();
+                        TryForceRebuildGroupScrollView(currentGroup);
+                        UpdateAllButtonStates();
+                    }
                     SetButtonAppearance(subConfig.button, subDefaultSprite, true);
                     return;
                 }
+            }
+            else if (subroutineController?.CurrentDefinition?.directCall == true &&
+                     !subroutineController.IsStepButton(subConfig.button))
+            {
+                // 直接调用不依赖循环组。离开子程序时由流程管理器收起它的代码块。
+                previousCallForPose = subroutineController.CurrentDefinition;
+                subroutineController.ResetCurrentCall();
+                TryForceRebuildGroupScrollView(currentGroup);
             }
 
             // 推进游标；点到最后一个步骤时标记本工序完成
             currentMainIndex = mainIndex;
             currentSubIndex = subIndex;
-            isCurrentSubSequenceFinished = subIndex == currentGroup.subButtons.Count - 1;
+            isCurrentSubSequenceFinished = groupedCall == null && subIndex == currentGroup.subButtons.Count - 1;
+            if (groupedCall != null)
+            {
+                // 先登记整遍状态。调用事件可能开启自动运行，协程必须看到当前仍在执行。
+                groupedCallInProgress = groupedCall;
+                nextGroupedAssignment = 0;
+            }
 
             // 子程序收尾：当前调用的最后一个步骤走完 → 跳到下一个调用按钮（装载下一遍）；
             // 没有下一个调用（本循环组播完）→ 跳到"最后一次调用按钮"的下一序列步。
             // 不能自然 +1：游标此刻停在子程序末步（如[17]），+1 会绕回"第二次调用"。
-            if (subroutineController != null && subroutineController.IsStepButton(subConfig.button))
+            if (callDefinition?.directCall == true && groupedCall == null)
             {
-                var nextCall = subroutineController.AdvancePass(subConfig.button);
-                if (nextCall != null)
+                SetDirectCallNextStep(currentGroup, null);
+            }
+            else if (subroutineController != null && subroutineController.IsStepButton(subConfig.button))
+            {
+                if (subroutineController.CurrentDefinition.directCall)
                 {
-                    isCurrentSubSequenceFinished = false;   // 循环组还没走完，工序不算完成
-                    nextSubIndexOverride = FindSubIndexByButton(currentGroup, nextCall);
+                    SetDirectCallNextStep(currentGroup, subConfig.button);
                 }
-                else if (subroutineController.IsLastStepOfCurrentCall(subConfig.button))
+                else
                 {
-                    // 本循环组全部播完：从"最后一次调用"的下一步继续
-                    //（循环5组播完 → [22]btn-6_02 入口步骤；循环3组播完 → [38]btn-7）
-                    var lastCall = subroutineController.CurrentCallButton;
-                    int lastCallIdx = lastCall != null ? FindSubIndexByButton(currentGroup, lastCall) : -1;
-                    if (lastCallIdx >= 0 && lastCallIdx + 1 < currentGroup.subButtons.Count)
-                        nextSubIndexOverride = lastCallIdx + 1;
+                    var nextCall = subroutineController.AdvancePass(subConfig.button);
+                    if (nextCall != null)
+                    {
+                        isCurrentSubSequenceFinished = false; // 循环组还没走完，工序不算完成。
+                        nextSubIndexOverride = FindSubIndexByButton(currentGroup, nextCall);
+                    }
+                    else if (subroutineController.IsLastStepOfCurrentCall(subConfig.button))
+                    {
+                        // 本循环组播完后从最后一次调用的下一步继续。
+                        int lastCallIdx = FindSubIndexByButton(currentGroup, subroutineController.CurrentCallButton);
+                        if (lastCallIdx >= 0 && lastCallIdx + 1 < currentGroup.subButtons.Count)
+                            nextSubIndexOverride = lastCallIdx + 1;
+                    }
                 }
             }
 
@@ -991,6 +1046,7 @@ namespace UI.SequentialSystem
 
             // 步骤级事件（Inspector 里配置：切换剖面图、播放音效等）
             subConfig.onClicked?.Invoke();
+            if (groupedCall != null && groupedCallInProgress != groupedCall) return;
 
             // 手动定位步骤时，先重建“目标步骤开始前”的动画姿态。
             // 不能只把正在播放的动画推到末尾：回点/跳步时它未必是目标的前一步。
@@ -1005,44 +1061,15 @@ namespace UI.SequentialSystem
             bool isSubStep = subroutineController != null && subroutineController.IsStepButton(subConfig.button);
             if (isSubStep)
             {
-                var entries = subroutineController.GetPassEntries(subConfig.button);
-                if (entries != null)
-                {
-                    foreach (var entry in entries)
-                    {
-                        if (entry == null) continue;
-                        if (entry.targetAnimator != null && entry.targetAnimator.isActiveAndEnabled && !string.IsNullOrEmpty(entry.animStateName))
-                        {
-                            entry.targetAnimator.speed = 1f;
-                            entry.targetAnimator.Play(entry.animStateName, 0, 0f);
-                            entry.targetAnimator.Update(0f);
-                        }
-                        if (entry.secAnimator != null && entry.secAnimator.isActiveAndEnabled && !string.IsNullOrEmpty(entry.secAnimStateName))
-                        {
-                            entry.secAnimator.speed = 1f;
-                            entry.secAnimator.Play(entry.secAnimStateName, 0, 0f);
-                            entry.secAnimator.Update(0f);
-                        }
-                        entry.onPassEvent?.Invoke();   // 本遍事件：节点显隐/位置变换等按遍数区分的变化
-                    }
-                }
+                PlaySubroutineEntries(subroutineController.GetPassEntries(subConfig.button));
                 Debug.Log($"[子程序] 工序{mainIndex} '{currentGroup.mainButton?.name}' 的特殊按钮 '{subConfig.button?.name}' —— 当前第 {subroutineController.GetCurrentCallOrdinal()}/{subroutineController.GetCurrentLoopTotal()} 次调用", this);
             }
             else if (subConfig.enableAnimation)
             {
-                if (subConfig.targetAnimator != null && subConfig.targetAnimator.isActiveAndEnabled && !string.IsNullOrEmpty(subConfig.animStateName))
-                {
-                    subConfig.targetAnimator.speed = 1f; // 恢复正常播放速度
-                    subConfig.targetAnimator.Play(subConfig.animStateName, 0, 0f);
-                    subConfig.targetAnimator.Update(0f);
-                }
-                if (subConfig.secAnimator != null && subConfig.secAnimator.isActiveAndEnabled && !string.IsNullOrEmpty(subConfig.secAnimStateName))
-                {
-                    subConfig.secAnimator.speed = 1f; // 恢复正常播放速度
-                    subConfig.secAnimator.Play(subConfig.secAnimStateName, 0, 0f);
-                    subConfig.secAnimator.Update(0f);
-                }
+                PlayStepAnimation(subConfig.targetAnimator, subConfig.animStateName);
+                PlayStepAnimation(subConfig.secAnimator, subConfig.secAnimStateName);
             }
+            if (groupedCall != null && groupedCallInProgress != groupedCall) return;
 
             // 本步和本遍事件全部执行后，再将主轴对齐到该步骤应有的状态。
             // 如果放在 onPassEvent 前，ToggleRotation 一类命令会在还原后再次翻转。
@@ -1055,9 +1082,121 @@ namespace UI.SequentialSystem
             remainingStepDuration = isSubStep
                 ? subroutineController.GetStepDuration(subConfig.button, subConfig.extraTransitionDelay)
                 : subConfig.GetTotalStepDuration();
-            onSubButtonCompleted?.Invoke(mainIndex, subIndex);
+            if (groupedCall != null)
+            {
+                // 未配置整遍动画时，下帧开始分配表中的第一段。
+                if (!subConfig.enableAnimation) remainingStepDuration = 0f;
+            }
+            else
+            {
+                onSubButtonCompleted?.Invoke(mainIndex, subIndex);
+            }
 
             UpdateAllButtonStates();
+        }
+
+        /// <summary>
+        /// 直接调用按分配表走完代码行，再返回本条 M98 后的位置。
+        /// 两条 M98 可以共用同一组按钮，返回位置始终由当前调用按钮决定。
+        /// </summary>
+        private void SetDirectCallNextStep(MainButtonGroup group, Button completedStep, bool visitRemainingLines = true)
+        {
+            var call = subroutineController.CurrentDefinition;
+            if (visitRemainingLines && call.stepAssignments != null)
+            {
+                bool pastCompletedStep = completedStep == null;
+                foreach (var assignment in call.stepAssignments)
+                {
+                    var button = assignment?.stepButton;
+                    if (button == null) continue;
+                    if (!pastCompletedStep)
+                    {
+                        pastCompletedStep = button == completedStep;
+                        continue;
+                    }
+
+                    int index = FindSubIndexByButton(group, button);
+                    if (index < 0) continue;
+                    nextSubIndexOverride = index;
+                    isCurrentSubSequenceFinished = false;
+                    return;
+                }
+            }
+
+            int next = FindSubIndexByButton(group, call.callButton) + 1;
+            // 代码行也登记在工序步骤表里，返回主程序时要跳过这一遍已处理的行。
+            while (next < group.subButtons.Count && subroutineController.IsStepButton(group.subButtons[next]?.button))
+                next++;
+            isCurrentSubSequenceFinished = next >= group.subButtons.Count;
+            nextSubIndexOverride = isCurrentSubSequenceFinished ? -1 : next;
+        }
+
+        private static void PlayStepAnimation(Animator animator, string stateName)
+        {
+            if (animator == null || !animator.isActiveAndEnabled || string.IsNullOrEmpty(stateName)) return;
+            animator.speed = 1f;
+            animator.Play(stateName, 0, 0f);
+            animator.Update(0f);
+        }
+
+        private void PlaySubroutineEntries(List<SubButtonLoopAnimation> entries, SubroutineDefinition groupedCall = null)
+        {
+            if (entries == null) return;
+            foreach (var entry in entries)
+            {
+                if (groupedCall != null && groupedCallInProgress != groupedCall) return;
+                if (entry == null) continue;
+                PlayStepAnimation(entry.targetAnimator, entry.animStateName);
+                PlayStepAnimation(entry.secAnimator, entry.secAnimStateName);
+                entry.onPassEvent?.Invoke();
+            }
+        }
+
+        /// <summary>集体高亮期间按分配表顺序播放，多段动画可以共用同一个 Animator。</summary>
+        private void AdvanceGroupedCall()
+        {
+            var call = groupedCallInProgress;
+            var group = mainButtonGroups[currentMainIndex];
+            var assignments = call.stepAssignments;
+            while (assignments != null && nextGroupedAssignment < assignments.Count)
+            {
+                var assignment = assignments[nextGroupedAssignment++];
+                if (assignment?.stepButton == null) continue;
+                int index = FindSubIndexByButton(group, assignment.stepButton);
+                var config = index >= 0 ? group.subButtons[index] : null;
+
+                config?.onClicked?.Invoke();
+                if (groupedCallInProgress != call) return; // 回调可能已复位流程。
+                PlaySubroutineEntries(assignment.passEntries, call);
+                if (groupedCallInProgress != call) return;
+
+                float duration = SubroutineController.GetPassDuration(assignment.passEntries);
+                if (duration <= 0f) continue; // 纯说明或事件行不额外停顿。
+                remainingStepDuration = Mathf.Max(0.05f, duration + Mathf.Max(0f, config?.extraTransitionDelay ?? 0f));
+                return;
+            }
+
+            groupedCallInProgress = null;
+            if (call.directCall)
+            {
+                SetDirectCallNextStep(group, null, visitRemainingLines: false);
+            }
+            else
+            {
+                int next = FindSubIndexByButton(group, subroutineController.GetNextCallButton());
+                if (next < 0)
+                {
+                    // 只有一遍的组也可能把共享代码行排在调用按钮后面，跳过已经整组执行的行。
+                    next = currentSubIndex + 1;
+                    while (next < group.subButtons.Count && subroutineController.IsAnyStepButton(group.subButtons[next]?.button))
+                        next++;
+                }
+                isCurrentSubSequenceFinished = next >= group.subButtons.Count;
+                nextSubIndexOverride = isCurrentSubSequenceFinished ? -1 : next;
+            }
+            UpdateAllButtonStates();
+            onSubButtonCompleted?.Invoke(currentMainIndex, currentSubIndex);
+            if (currentMode == OperationMode.ManualStep) CheckOverallCompletion();
         }
 
         /// <summary>
@@ -1101,7 +1240,7 @@ namespace UI.SequentialSystem
         private void OnMainButtonClicked(int mainIndex)
         {
             // 自动播放模式下按钮全部不可交互，这里再挡一道保险
-            if (currentMode == OperationMode.AutoRun) return;
+            if (currentMode == OperationMode.AutoRun || groupedCallInProgress != null) return;
 
             if (allowFreeClickInManual)
             {
@@ -1123,7 +1262,9 @@ namespace UI.SequentialSystem
         /// <summary>子按钮点击入口（由 RegisterButton 注册的监听器调用）</summary>
         private void OnSubButtonClicked(int mainIndex, int subIndex)
         {
-            if (currentMode == OperationMode.AutoRun) return;
+            if (currentMode == OperationMode.AutoRun || groupedCallInProgress != null) return;
+            if (CurrentGroupedCall != null && subroutineController.IsStepButton(mainButtonGroups[mainIndex]?.subButtons?[subIndex]?.button))
+                return;
 
             if (allowFreeClickInManual)
             {
@@ -1136,7 +1277,7 @@ namespace UI.SequentialSystem
                 bool isNextStep = nextSubIndexOverride >= 0
                     ? subIndex == nextSubIndexOverride
                     : subIndex == currentSubIndex + 1;
-                if (mainIndex == currentMainIndex && isNextStep)
+                if (mainIndex == currentMainIndex && !isCurrentSubSequenceFinished && isNextStep)
                 {
                     ExecuteSubButtonStep(mainIndex, subIndex);
                     CheckOverallCompletion();
@@ -1227,6 +1368,11 @@ namespace UI.SequentialSystem
                 // 上一步是一次调用 → 还原到"那一遍播完"的姿态：分配表按步骤顺序
                 // 逐条定格（同一 Animator 后面的覆盖前面），最终即该遍结束姿态
                 var def = subroutineController.DefinitionOf(cfg.button);
+                if (cfg.enableAnimation && def != null && (def.directCall || def.playbackMode == SubroutinePlaybackMode.HighlightTogether))
+                {
+                    PoseAnimatorAtClipEnd(cfg.targetAnimator, cfg.animStateName);
+                    PoseAnimatorAtClipEnd(cfg.secAnimator, cfg.secAnimStateName);
+                }
                 if (def?.stepAssignments == null)
                 {
                     Debug.LogWarning($"[循环组检查点] '{cfg.button.name}' 没有动画分配表，跳过姿态还原。", this);
@@ -1339,6 +1485,8 @@ namespace UI.SequentialSystem
             }
             else if (targetCall != null)
             {
+                if (target.enableAnimation && (targetCall.directCall || targetCall.playbackMode == SubroutinePlaybackMode.HighlightTogether))
+                    CollectManualBasePose(target, null, animators);
                 if (targetCall.stepAssignments != null)
                     foreach (var assignment in targetCall.stepAssignments)
                         if (assignment != null) CollectManualPassPoses(assignment.passEntries, null, animators);
@@ -1358,6 +1506,8 @@ namespace UI.SequentialSystem
                 var definition = subroutineController != null ? subroutineController.DefinitionOf(config.button) : null;
                 if (definition != null)
                 {
+                    if (config.enableAnimation && (definition.directCall || definition.playbackMode == SubroutinePlaybackMode.HighlightTogether))
+                        CollectManualBasePose(config, poses, animators);
                     if (definition.stepAssignments == null) continue;
                     foreach (var assignment in definition.stepAssignments)
                     {
@@ -1452,6 +1602,12 @@ namespace UI.SequentialSystem
             {
                 if (config?.button == null) continue;
                 var definition = subroutineController != null ? subroutineController.DefinitionOf(config.button) : null;
+                if (config.enableAnimation && definition != null && (definition.directCall || definition.playbackMode == SubroutinePlaybackMode.HighlightTogether))
+                {
+                    bool posed = PoseAnimatorAtClipStart(config.targetAnimator, config.animStateName);
+                    posed |= PoseAnimatorAtClipStart(config.secAnimator, config.secAnimStateName);
+                    if (posed) return true;
+                }
                 if (definition?.stepAssignments != null)
                     foreach (var assignment in definition.stepAssignments)
                     {
@@ -1499,6 +1655,8 @@ namespace UI.SequentialSystem
                 var definition = subroutineController != null ? subroutineController.DefinitionOf(config.button) : null;
                 if (definition != null)
                 {
+                    if (config.enableAnimation && (definition.directCall || definition.playbackMode == SubroutinePlaybackMode.HighlightTogether))
+                        CollectManualBasePose(config, poses, animators);
                     if (definition.stepAssignments != null)
                         foreach (var assignment in definition.stepAssignments)
                             if (assignment?.stepButton != null) CollectManualPassPoses(assignment.passEntries, poses, animators);
@@ -1575,6 +1733,7 @@ namespace UI.SequentialSystem
         {
             bool resumeAutoPlay = isAutoPlaying;    // 记住复位前的播放意图
             StopAutoPlay();
+            groupedCallInProgress = null;
             if (!isInitialized) InitializeVisualsAndListeners();
 
             // 游标与状态归零
@@ -1655,6 +1814,13 @@ namespace UI.SequentialSystem
             }
             if (subroutineGroupController != null)
                 subroutineGroupController.CollectHighlight(groupHighlight, cursorButton);
+            var activeCall = subroutineController?.CurrentDefinition;
+            if (activeCall?.directCall == true && cursorButton != null && subroutineController.IsStepButton(cursorButton))
+                groupHighlight.Add(activeCall.callButton);
+            var groupedCall = CurrentGroupedCall;
+            if (groupedCall != null && groupedCall.callButton == cursorButton && groupedCall.stepAssignments != null)
+                foreach (var assignment in groupedCall.stepAssignments)
+                    if (assignment?.stepButton != null) groupHighlight.Add(assignment.stepButton);
 
             for (int m = 0; m < mainButtonGroups.Count; m++)
             {
@@ -1687,15 +1853,16 @@ namespace UI.SequentialSystem
                         bool isSelectedSub = (isCurrentMain && s == currentSubIndex)
                                              || groupHighlight.Contains(subConfig.button);
                         // 严格模式的解锁目标：子程序循环中是"回头目标"，其余为当前步骤 +1
-                        bool isNextSubUnlocked = isCurrentMain &&
+                        bool isNextSubUnlocked = isCurrentMain && !isCurrentSubSequenceFinished &&
                             (nextSubIndexOverride >= 0
                                 ? s == nextSubIndexOverride
                                 : s == currentSubIndex + 1);
 
-                        bool subInteractable = allowFreeClickInManual || isNextSubUnlocked;
+                        bool isGroupedStep = groupedCall != null && subroutineController.IsStepButton(subConfig.button);
+                        bool subInteractable = !isGroupedStep && (allowFreeClickInManual || isNextSubUnlocked);
 
                         if (isSelectedSub)
-                            SetButtonAppearance(subConfig.button, subSelectedSprite, allowFreeClickInManual);
+                            SetButtonAppearance(subConfig.button, subSelectedSprite, !isGroupedStep && allowFreeClickInManual);
                         else
                             SetButtonAppearance(subConfig.button, subDefaultSprite, subInteractable);
                     }
@@ -1723,7 +1890,7 @@ namespace UI.SequentialSystem
 
             // 自动运行模式下一律禁用点击（推进只由协程驱动）；
             // 此处 interactable 参数在自动模式下被覆盖，手动模式下原样生效
-            btn.interactable = (currentMode == OperationMode.AutoRun) ? false : interactable;
+            btn.interactable = currentMode != OperationMode.AutoRun && groupedCallInProgress == null && interactable;
 
             // 按钮不可交互时把悬停/按压的缩放动画复位，避免带着放大状态被禁用
             if (visualCache.TryGetValue(btn, out var visual))

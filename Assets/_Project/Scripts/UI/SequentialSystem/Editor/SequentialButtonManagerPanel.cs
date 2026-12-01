@@ -47,6 +47,10 @@ namespace UI.SequentialSystem
         private bool showGroupEvent;         // 是否展开“工序设置”，含工序按钮与事件。
         private bool showTiming;             // 是否展开当前步骤的时间、Clip 和保底时长设置。
         private bool showStepEvent;          // 是否展开当前步骤的 onClicked 事件编辑区。
+        // 只在无法唯一识别按钮容器时，临时允许指定 Scroll View 或 Content。
+        private bool chooseStepButtonSource;
+        private Transform stepButtonSource;
+        private string stepButtonImportMessage;
 
         // —— 批量填写的临时输入：点“应用”才写入已勾选步骤 ——
         private bool onlyEmpty = true;       // true：动画器仅填空项；false：允许替换已有动画器。
@@ -162,6 +166,7 @@ namespace UI.SequentialSystem
                 stepIndex = 0;
                 batchSelection.Clear();
                 stepScroll = Vector2.zero;
+                ClearStepButtonImport();
             }
 
             // ==================== ③ 当前工序的设置与添加入口 ====================
@@ -188,13 +193,13 @@ namespace UI.SequentialSystem
                     // “mainButton”表示复制后清空副本的工序按钮，其他配置保留。
                     // 最后 false 隐藏工具条的新增按钮，新增统一放在下面。
                     ConfigurationListTools.Toolbar(groups, ref groupIndex, "工序", ConfigurationListTools.NewGroup,
-                        () => { stepIndex = 0; batchSelection.Clear(); }, "mainButton", false);
+                        () => { stepIndex = 0; batchSelection.Clear(); ClearStepButtonImport(); }, "mainButton", false);
                 }
             }
 
             // 新增成功后展开设置，方便立即绑定新工序按钮。
             ConfigurationListTools.AddButton(groups, ref groupIndex, "＋ 添加工序", ConfigurationListTools.NewGroup,
-                () => { showGroupEvent = true; stepIndex = 0; batchSelection.Clear(); });
+                () => { showGroupEvent = true; stepIndex = 0; batchSelection.Clear(); ClearStepButtonImport(); });
 
             // ==================== ④ 准备步骤列表、搜索和类型查询 ====================
             var steps = group.FindPropertyRelative("subButtons");
@@ -204,6 +209,8 @@ namespace UI.SequentialSystem
             batchSelection.RemoveWhere(i => i < 0 || i >= steps.arraySize);
 
             EditorGUILayout.Space();
+
+            DrawStepButtonImport(groups, group);
 
             // 辅助工具在独立窗口中预览和应用，主面板只留一个入口。
             if (GUILayout.Button("动画绑定与检查…", EditorStyles.miniButton))
@@ -374,6 +381,56 @@ namespace UI.SequentialSystem
             // onClicked 是当前步骤的 UnityEvent；ref 让工具保存折叠状态。
             // 这里只配置“步骤执行时要触发谁”，不会在绘制 Inspector 时 Invoke 事件。
             ConfigurationListTools.EventFoldout(step.FindPropertyRelative("onClicked"), "步骤事件", ref showStepEvent);
+        }
+
+        private void ClearStepButtonImport()
+        {
+            chooseStepButtonSource = false;
+            stepButtonSource = null;
+            stepButtonImportMessage = null;
+        }
+
+        /// <summary>从当前工序的按钮容器补全步骤，找不到唯一来源时允许临时指定。</summary>
+        private void DrawStepButtonImport(SerializedProperty groups, SerializedProperty group)
+        {
+            if (chooseStepButtonSource)
+                stepButtonSource = (Transform)EditorGUILayout.ObjectField("子按钮容器", stepButtonSource, typeof(Transform), true);
+
+            if (GUILayout.Button(new GUIContent("一键添加子按钮", "扫描当前工序的按钮容器，只添加还没绑定的按钮。")))
+            {
+                var manager = (SequentialButtonManager)target;
+                var content = stepButtonSource != null
+                    ? SequentialStepButtonImport.ResolveSource(stepButtonSource)
+                    : SequentialStepButtonImport.FindContent(manager, group);
+
+                if (content == null || content.gameObject.scene != manager.gameObject.scene)
+                {
+                    chooseStepButtonSource = true;
+                    stepButtonImportMessage = "请先绑定工序按钮，或把本场景的 Scroll View ／ Content 拖到「子按钮容器」，再点一次。";
+                    Repaint();
+                    return;
+                }
+
+                var controller = serializedObject.FindProperty("subroutineController").objectReferenceValue as SubroutineController;
+                if (controller == null) controller = manager.GetComponent<SubroutineController>();
+                var buttons = SequentialStepButtonImport.CollectButtons(content, controller);
+                int added = SequentialStepButtonImport.AddMissing(groups, groupIndex, buttons, out int firstNewIndex);
+                ClearStepButtonImport();
+                stepButtonImportMessage = buttons.Count == 0 ? "该容器下没有找到按钮。" :
+                    added == 0 ? "找到的按钮都已绑定。" : $"已为当前工序添加 {added} 个子按钮。";
+                if (added > 0)
+                {
+                    Undo.SetCurrentGroupName("一键添加子按钮");
+                    stepIndex = firstNewIndex;
+                    batchSelection.Clear();
+                    stepSearch = "";
+                    ConfigurationListTools.Commit(serializedObject);
+                }
+                Repaint();
+            }
+
+            if (!string.IsNullOrEmpty(stepButtonImportMessage))
+                EditorGUILayout.HelpBox(stepButtonImportMessage, MessageType.Info);
         }
 
         /// <summary>绘制批量工具，按勾选集合填写动画器和可选的过渡延迟。</summary>
@@ -623,6 +680,14 @@ namespace UI.SequentialSystem
             ConfigurationListTools.Toolbar(calls, ref callIndex, "调用", ConfigurationListTools.NewCall,
                 () => assignmentIndex = 0, "callButton", false);
             EditorGUILayout.PropertyField(call.FindPropertyRelative("callButton"));
+            var directCall = call.FindPropertyRelative("directCall");
+            EditorGUILayout.PropertyField(directCall);
+            if (directCall.boolValue)
+                EditorGUILayout.HelpBox("调用按钮绑定主程序中的 M98。走完分配表后，继续该条 M98 后面的主程序。", MessageType.Info);
+            var playbackMode = call.FindPropertyRelative("playbackMode");
+            EditorGUILayout.PropertyField(playbackMode);
+            if (playbackMode.intValue == (int)SubroutinePlaybackMode.HighlightTogether)
+                EditorGUILayout.HelpBox("分配表中的步骤一起高亮。整遍动画可设在调用按钮上，多段动画可按步骤分配。", MessageType.Info);
             var nodes = call.FindPropertyRelative("showOnCallNodes");
             nodes.isExpanded = EditorGUILayout.Foldout(nodes.isExpanded, $"显示节点 · {nodes.arraySize} 个", true);
             if (nodes.isExpanded) EditorGUILayout.PropertyField(nodes, true);
@@ -947,6 +1012,8 @@ namespace UI.SequentialSystem
         internal static void NewCall(SerializedProperty item)
         {
             item.FindPropertyRelative("callButton").objectReferenceValue = null;
+            item.FindPropertyRelative("directCall").boolValue = false;
+            item.FindPropertyRelative("playbackMode").intValue = (int)SubroutinePlaybackMode.StepByStep;
             item.FindPropertyRelative("showOnCallNodes").ClearArray();
             item.FindPropertyRelative("stepAssignments").ClearArray();
         }

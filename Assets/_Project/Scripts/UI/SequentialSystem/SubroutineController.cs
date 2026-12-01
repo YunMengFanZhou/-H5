@@ -64,6 +64,14 @@ namespace UI.SequentialSystem
         public List<SubButtonLoopAnimation> passEntries = new List<SubButtonLoopAnimation>();
     }
 
+    public enum SubroutinePlaybackMode
+    {
+        [InspectorName("逐步执行")]
+        StepByStep = 0,
+        [InspectorName("集体高亮")]
+        HighlightTogether = 1
+    }
+
     /// <summary>一个调用按钮的定义 = 子程序的"第 N 次调用"（携带该遍的动画分配）</summary>
     [Serializable]
     public class SubroutineDefinition
@@ -71,6 +79,14 @@ namespace UI.SequentialSystem
         [InspectorLabel("调用按钮")]
         [Tooltip("这一遍的调用按钮（如『第一次调用』）——点击它 = 调用一次子程序")]
         public Button callButton;
+
+        [InspectorLabel("直接调用一次")]
+        [Tooltip("在主程序中直接绑定 M98 按钮。点击后展开子程序，执行完返回这条 M98 后面的主程序指令。")]
+        public bool directCall;
+
+        [InspectorLabel("执行方式")]
+        [Tooltip("逐步执行：每行依次高亮。集体高亮：点击调用后整组高亮，按分配顺序播完动画才完成这次调用。")]
+        public SubroutinePlaybackMode playbackMode;
 
         [InspectorLabel("点击时显示的节点")]
         [Tooltip("点击本调用按钮时显示的节点（如『子程序代码』整块容器）。初始/复位时它们是隐藏的")]
@@ -122,7 +138,7 @@ namespace UI.SequentialSystem
         /// <summary>该按钮是否属于"当前生效的调用"（还没点过任何调用按钮时都不是）</summary>
         public bool IsStepButton(Button btn)
         {
-            if (currentDef == null) return false;
+            if (currentDef == null || btn == null) return false;
             foreach (var a in currentDef.stepAssignments)
                 if (a != null && a.stepButton == btn) return true;
             return false;
@@ -147,6 +163,8 @@ namespace UI.SequentialSystem
         
         /// <summary>当前生效的调用按钮（还没点过任何调用按钮时为 null）</summary>
         public Button CurrentCallButton => currentDef?.callButton;
+
+        internal SubroutineDefinition CurrentDefinition => currentDef;
 
         /// <summary>
         /// 该按钮是否是"当前装载那一遍"的最后一个步骤（链式推进的换遍判定）。
@@ -173,11 +191,12 @@ namespace UI.SequentialSystem
         public int GetCurrentCallOrdinal()
         {
             if (currentDef == null) return 0;
+            if (currentDef.directCall) return 1;
             var parent = currentDef.callButton != null ? currentDef.callButton.transform.parent : null;
             int ordinal = 0;
             foreach (var def in subroutines)
             {
-                if (def?.callButton == null) continue;
+                if (def?.callButton == null || def.directCall) continue;
                 if (def.callButton.transform.parent != parent) continue; 
                 ordinal++;
                 if (def == currentDef) return ordinal;
@@ -189,11 +208,12 @@ namespace UI.SequentialSystem
         public int GetCurrentLoopTotal()
         {
             if (currentDef == null) return 0;
+            if (currentDef.directCall) return 1;
             var parent = currentDef.callButton != null ? currentDef.callButton.transform.parent : null;
             int total = 0;
             foreach (var def in subroutines)
             {
-                if (def?.callButton == null) continue;
+                if (def?.callButton == null || def.directCall) continue;
                 if (def.callButton.transform.parent == parent) total++;
             }
             return total;
@@ -215,18 +235,18 @@ namespace UI.SequentialSystem
             firstStep = null;
             if (callBtn == null || !callMap.TryGetValue(callBtn, out var def)) return false;
 
-            bool sameGroupAsCurrent = currentDef != null && currentDef.callButton != null
+            bool sameGroupAsCurrent = currentDef != null && !currentDef.directCall && currentDef.callButton != null
                 && def.callButton != null
                 && currentDef.callButton.transform.parent == def.callButton.transform.parent;
 
             // 规则①：再点当前展开的调用 → 折叠
-            if (currentDef == def && NodesVisible(def))
+            if (!def.directCall && currentDef == def && NodesVisible(def))
             {
                 HideNodes(def);
                 return false;
             }
             // 规则③：跨组点击且该定义的节点已显示（如循环1的块还开着、当前选中循环2）→ 直接收起
-            if (!sameGroupAsCurrent && NodesVisible(def))
+            if (!def.directCall && !sameGroupAsCurrent && NodesVisible(def))
             {
                 HideNodes(def);
                 return false;
@@ -256,11 +276,12 @@ namespace UI.SequentialSystem
         /// </summary>
         private void PlaceNodesBelowCall(SubroutineDefinition def)
         {
-            if (def.callButton == null) return;
+            if (def.callButton == null || def.showOnCallNodes == null) return;
             int callIdx = def.callButton.transform.GetSiblingIndex();
             foreach (var node in def.showOnCallNodes)
             {
                 if (node == null) continue;
+                if (def.directCall && node.transform.parent != def.callButton.transform.parent) continue;
                 // 修正：要挪的块若在调用按钮上方，块挪走后调用按钮的下标会前移一位
                 int nodeIdx = node.transform.GetSiblingIndex();
                 if (nodeIdx < callIdx) callIdx--;
@@ -323,14 +344,13 @@ namespace UI.SequentialSystem
         /// </summary>
         public Button AdvancePass(Button stepBtn)
         {
-            if (currentDef == null) return null;
+            return IsLastStepOfCurrentCall(stepBtn) ? GetNextCallButton() : null;
+        }
 
-            // 是当前调用的最后一个步骤？
-            Button last = null;
-            foreach (var a in currentDef.stepAssignments)
-                if (a != null && a.stepButton != null) last = a.stepButton;
-            if (stepBtn == null || stepBtn != last) return null;
-
+        /// <summary>查找紧接当前调用的同组调用。整遍执行结束时也使用相同的换遍规则。</summary>
+        internal Button GetNextCallButton()
+        {
+            if (currentDef == null || currentDef.directCall) return null;
             // 同循环组（调用按钮同父容器）里、列表顺序在当前之后的下一个调用
             var parent = currentDef.callButton != null ? currentDef.callButton.transform.parent : null;
             int idx = subroutines.IndexOf(currentDef);
@@ -338,8 +358,8 @@ namespace UI.SequentialSystem
             {
                 var d = subroutines[i];
                 if (d == null || d.callButton == null) continue;
-                if (d.callButton.transform.parent == parent) return d.callButton;   // 下一次调用
-                break;                                                              // 跨组了 → 本循环组结束
+                if (d.callButton.transform.parent != parent) break; // 跨组了。
+                if (!d.directCall) return d.callButton;
             }
             return null;
         }
@@ -352,9 +372,12 @@ namespace UI.SequentialSystem
         /// </summary>
         public float GetStepDuration(Button stepBtn, float extraTransitionDelay)
         {
-            var entries = GetPassEntries(stepBtn);
-            if (entries == null || entries.Count == 0) return Mathf.Max(0.05f, extraTransitionDelay);
+            return Mathf.Max(0.05f, GetPassDuration(GetPassEntries(stepBtn)) + extraTransitionDelay);
+        }
 
+        internal static float GetPassDuration(List<SubButtonLoopAnimation> entries)
+        {
+            if (entries == null) return 0f;
             float maxDur = 0f;
             foreach (var entry in entries)
             {
@@ -364,7 +387,7 @@ namespace UI.SequentialSystem
                     SubButtonConfig.GetAnimatorDuration(entry.secAnimator, entry.secAnimStateName, 0f));
                 maxDur = Mathf.Max(maxDur, d);
             }
-            return Mathf.Max(0.05f, maxDur + extraTransitionDelay);
+            return maxDur;
         }
 
         // ============================ 模块切换 / 复位 ============================

@@ -20,7 +20,7 @@ using UnityEngine.UI;
 //
 //   1. 字体子集化
 //      全量中文字体图集动辄 30MB+（本项目的 Noto/思源两套正是包体大头）。
-//      扫描场景 + 程序内容.prefab 实际用到的全部字符，生成静态字集（Static Atlas）：
+//      扫描当前场景及其引用的程序内容预制体，并保留共享字集中已有的字符：
 //        - 思源黑体：用 FontEngine 现场重新生成字形图集（SourceHan-Teaching）
 //        - Noto Sans：原字体是静态图集无法增量扩容，因此手工装箱重排像素（Noto-Teaching）
 //      缺字符时回退：数学符号用 Liberation Sans（Teaching-Symbols），Noto 缺字回退思源。
@@ -37,8 +37,8 @@ using UnityEngine.UI;
 //   构建基准包 → 运行本工具 → 构建优化包 → 对比两份 report.json 量化收益（31MB → 16MB）
 //
 // 安全设计：
-//   * 先校验后修改：材质校验失败会在改动任何资源之前抛异常终止（快速失败）
-//   * 字体用 CopySerialized 复用主资源 GUID —— 场景/Prefab 的引用永不丢失
+//   * 保存前先检查场景、视图、材质及临时字体能否提供所需字符。
+//   * 更新共享字体时复用字体资产和既有默认材质，保留其他场景的引用。
 //   * 产出 Builds/AssetOptimization-report.json 与 Builds/OptimizedFontCharacters.txt 供复查
 //
 // 自动化触发：向 Temp/RunWebGLAssetOptimization.request 写入任意内容，脚本重载后自动执行。
@@ -49,11 +49,13 @@ using UnityEngine.UI;
 /// <summary>当前教学场景的字体字集、WebGL 贴图和双视图优化。模型、动画和裁剪配置保持原样。</summary>
 public static class WebGLAssetOptimization
 {
-    // —— 本工具服务的固定资源路径（只针对这套教学项目）——
-    private const string ScenePath = "Assets/_Project/Scenes/SampleScene.unity";                        // 唯一的教学场景
-    private const string FontDirectory = "Assets/_Project/Art/Fonts/Optimized";                        // 子集字体的输出目录
-    private const string SourceFontPath = "Assets/_Project/Art/Fonts/SourceHanSansCN-Regular SDF.asset"; // 思源黑体（说明文字主字体）
-    private const string NotoFontPath = "Assets/_Project/Art/Fonts/NotoSansSC-Regular SDF.asset";        // Noto Sans（第二套字体，静态图集）
+    private const string FontDirectory = "Assets/_Project/Art/Fonts/Optimized";
+    private const string SourceFontPath = "Assets/_Project/Art/Fonts/SourceHanSansCN-Regular SDF.asset";
+    private const string NotoFontPath = "Assets/_Project/Art/Fonts/NotoSansSC-Regular SDF.asset";
+    private const string SourceSubsetPath = FontDirectory + "/SourceHan-Teaching.asset";
+    private const string NotoSubsetPath = FontDirectory + "/Noto-Teaching.asset";
+    private const string SymbolSubsetPath = FontDirectory + "/Teaching-Symbols.asset";
+    private const string ProgramPrefabPath = "Assets/_Project/Prefabs/UI/程序内容.prefab";
 
     /// <summary>
     /// 自动化入口：读取外部脚本写入的请求文件，延迟到所有脚本就绪后执行完整优化。
@@ -71,6 +73,7 @@ public static class WebGLAssetOptimization
     [Serializable]
     private class Report
     {
+        public string scene;                      // 本次优化的活动场景路径
         public bool passed;                       // 整体是否成功完成
         public int characters;                    // 收集到的语料字符总数
         public int sceneTexts;                    // 场景中被替换字体的 TMP_Text 数量
@@ -81,179 +84,247 @@ public static class WebGLAssetOptimization
 
     /// <summary>
     /// 主入口：对教学场景执行完整的资源优化（字体子集 + 射线关闭 + 贴图限尺寸 + 双视图配置）。
-    /// 全程"先校验后修改"：任何校验失败都会在改动资源之前抛出异常终止。
     /// </summary>
     [MenuItem("Tools/数控演示/优化当前场景字体与视图资源")]
     public static void Apply()
     {
-        // ── 第 0 步：前置守卫 ──
-        if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("请先退出播放模式。");
-        var scene = SceneManager.GetActiveScene();
-        if (scene.path != ScenePath)
-        {
-            // 当前打开的不是教学场景：要求先保存手头场景（防止未保存改动丢失），再打开教学场景
-            if (scene.isDirty) throw new InvalidOperationException("请先保存当前场景。");
-            scene = EditorSceneManager.OpenScene(ScenePath);
-        }
-        // 教学场景本身也必须已保存：本工具后续会直接改写并保存它，未保存的改动会被静默覆盖
-        if (scene.isDirty) throw new InvalidOperationException("请先保存场景，再执行资源优化。");
+        var scene = GetActiveScene(requireSavedChanges: true);
+        var dependencies = new HashSet<string>(AssetDatabase.GetDependencies(scene.path));
+        var viewPairs = CollectViewPairs(scene);
+        var report = new Report { scene = scene.path };
 
-        Directory.CreateDirectory("Builds");
-        var report = new Report();
-
-        // ── 第 1 步：收集语料（决定字集要包含哪些字符）──
-        // 场景中全部 TMP_Text（含未激活对象）+ 全部 CodeButtonPrefab 的按钮码
-        var texts = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<TMP_Text>(true)).ToArray();
-        // 先校验材质：任何文字使用了自定义字体材质（描边/字重变体）都直接失败，
-        // 因为后续整体替换字体会导致这些材质效果丢失。必须在改动前发现。
+        var roots = scene.GetRootGameObjects();
+        var texts = roots.SelectMany(root => root.GetComponentsInChildren<TMP_Text>(true)).ToArray();
+        var programPrefab = dependencies.Contains(ProgramPrefabPath)
+            ? AssetDatabase.LoadAssetAtPath<GameObject>(ProgramPrefabPath) : null;
+        var prefabTexts = programPrefab != null ? programPrefab.GetComponentsInChildren<TMP_Text>(true) : Array.Empty<TMP_Text>();
         ValidateMaterials(texts);
-        ValidatePrefabMaterials();
+        ValidateMaterials(prefabTexts);
 
-        var buttons = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<CodeButtonPrefab>(true)).ToArray();
-
-        // 语料去重集合：收集所有可见字符。
-        // 过滤规则：剔除控制字符（如换行）、格式字符（如零宽连接符）、代理对（emoji 的一半）
-        var corpus = new SortedSet<char>();
-        Action<string> add = value =>
+        var mapping = new Dictionary<TMP_FontAsset, TMP_FontAsset>();
+        if (texts.Concat(prefabTexts).Any(text => IsManagedFont(text.font)))
         {
-            foreach (char c in value ?? "")
-                if (!char.IsControl(c) && char.GetUnicodeCategory(c) != UnicodeCategory.Format && !char.IsSurrogate(c)) corpus.Add(c);
-        };
-        // ASCII 32~126 必须全收：数字、英文、标点是界面上出现频率最高的字符，
-        // 缺一个（比如某个数字）就会在运行时缺字。
-        for (int i = 32; i <= 126; i++) corpus.Add((char)i);
-        foreach (var text in texts) add(text.text);
-        foreach (var button in buttons) add(button.buttonCodeText);
-
-        string characters = new string(corpus.ToArray());
-        report.characters = corpus.Count;
-        // 语料清单落盘：字集出现缺字时可直接对照此文件排查
-        File.WriteAllText("Builds/OptimizedFontCharacters.txt", characters);
-        if (!AssetDatabase.IsValidFolder(FontDirectory)) AssetDatabase.CreateFolder("Assets/_Project/Art/Fonts", "Optimized");
-
-        // ── 第 2 步：生成两套子集字体 ──
-        var oldSource = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(SourceFontPath);
-        var oldNoto = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(NotoFontPath);
-        var source = CreateSourceSubset(oldSource, characters);   // 思源：FontEngine 现场重排字形
-        var noto = RepackStaticSubset(oldNoto, corpus);          // Noto：手工装箱重排静态图集像素
-        if (source.fallbackFontAssetTable == null) source.fallbackFontAssetTable = new List<TMP_FontAsset>();
-        if (noto.fallbackFontAssetTable == null) noto.fallbackFontAssetTable = new List<TMP_FontAsset>();
-
-        // ── 第 3 步：兜底链（静态字集无法运行时扩容，缺字必须提前用回退字体补齐）──
-        // 思源缺字（多为数学/工程符号）→ 用 Liberation Sans 生成独立的符号静态图集兜底
-        if (!source.HasCharacters(characters, out uint[] missingSource, false, false))
-        {
-            var symbols = CreateSymbolSubset(new string(missingSource.Select(c => (char)c).ToArray()));
-            if (!source.fallbackFontAssetTable.Contains(symbols)) source.fallbackFontAssetTable.Add(symbols);
+            var corpus = CollectCharacters(roots, programPrefab);
+            report.characters = corpus.Count;
+            mapping = UpdateSharedFontSubsets(corpus, report);
+            Directory.CreateDirectory("Builds");
+            File.WriteAllText("Builds/OptimizedFontCharacters.txt", new string(corpus.ToArray()));
         }
-        // Noto 缺字 → 回退到思源子集；若两套都缺则无法兜底，直接终止（宁可失败也不留运行时缺字）
-        if (!noto.HasCharacters(characters, out uint[] missingNoto, false, false))
-        {
-            if (!source.HasCharacters(new string(missingNoto.Select(c => (char)c).ToArray()), out uint[] missingBoth, true, false))
-                throw new InvalidOperationException("两套字体都缺少字符：" + string.Join(",", missingBoth));
-            if (!noto.fallbackFontAssetTable.Contains(source)) noto.fallbackFontAssetTable.Add(source);
-        }
-        EditorUtility.SetDirty(source);
-        EditorUtility.SetDirty(noto);
 
-        // ── 第 4 步：全场景 + 预制体替换字体引用，并关闭冗余射线 ──
-        // 新旧字体映射表；把新字体也映射到自己，保证重复执行本工具时幂等（不会串回旧字体）
-        var mapping = new Dictionary<TMP_FontAsset, TMP_FontAsset> { { oldSource, source }, { oldNoto, noto } };
-        mapping[source] = source;
-        mapping[noto] = noto;
         foreach (var text in texts)
         {
             if (ReplaceFont(text, mapping)) report.sceneTexts++;
             if (DisableRedundantTextRaycast(text)) report.disabledTextRaycasts++;
         }
-        // 程序内容.prefab 单独处理：加载临时 Prefab 实例改完再保存回原路径（不影响场景中实例的打开状态）
-        foreach (string prefabPath in new[] { "Assets/_Project/Prefabs/UI/程序内容.prefab" })
+
+        // 只处理当前场景依赖的程序内容预制体。
+        if (programPrefab != null)
         {
-            var root = PrefabUtility.LoadPrefabContents(prefabPath);
+            var root = PrefabUtility.LoadPrefabContents(ProgramPrefabPath);
             try
             {
+                bool changed = false;
                 foreach (var text in root.GetComponentsInChildren<TMP_Text>(true))
                 {
-                    if (ReplaceFont(text, mapping)) report.prefabTexts++;
-                    if (DisableRedundantTextRaycast(text)) report.disabledTextRaycasts++;
+                    if (ReplaceFont(text, mapping)) { report.prefabTexts++; changed = true; }
+                    if (DisableRedundantTextRaycast(text)) { report.disabledTextRaycasts++; changed = true; }
                 }
-                PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+                if (changed) PrefabUtility.SaveAsPrefabAsset(root, ProgramPrefabPath);
             }
-            finally { PrefabUtility.UnloadPrefabContents(root); }   // 无论成败都释放临时实例，防止泄漏
+            finally { PrefabUtility.UnloadPrefabContents(root); }
         }
-        report.changes.Add($"保留原始字形：Noto {noto.atlasWidth}×{noto.atlasHeight}，Source Han {source.atlasWidth}×{source.atlasHeight}，静态字集 {corpus.Count} 字符。");
         report.changes.Add($"关闭 {report.disabledTextRaycasts} 个按钮文字的重复射线检测，保留按钮背景的点击区域。");
 
-        // ── 第 5 步：贴图按 WebGL 平台限尺寸 ──
-        // 这三张是包体里最大的贴图；限制的是"打进包的尺寸"，源文件不受影响
-        SetWebGLSize("Assets/_Project/Art/UI/重置/UI2.png", 2048, report);
-        SetWebGLSize("Assets/_Project/Art/UI/UI1.png", 1024, report);
-        SetWebGLSize("Assets/_Project/Art/Textures/01_brasschaat_park_bushes.hdr", 1024, report);
+        foreach (var (path, size) in new[] {
+            ("Assets/_Project/Art/UI/重置/UI2.png", 2048),
+            ("Assets/_Project/Art/UI/UI1.png", 1024),
+            ("Assets/_Project/Art/Textures/01_brasschaat_park_bushes.hdr", 1024) })
+            if (dependencies.Contains(path)) SetWebGLSize(path, size, report);
 
-        // ── 第 6 步：配置双视图动态分辨率 ──
-        // 找出"相机带 targetTexture + RawImage 显示该纹理"的两套视图（剖视图 / 演示图），
-        // 把运行时动态分辨率的上下限写进 Canvas 上的 AdaptiveRenderTextureController。
-        var images = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<RawImage>(true)).ToArray();
-        var cameras = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<Camera>(true)).ToArray();
-        var canvas = texts.First(text => text.canvas != null).canvas;
-        var controller = canvas.GetComponent<AdaptiveRenderTextureController>();
-        if (controller == null) controller = canvas.gameObject.AddComponent<AdaptiveRenderTextureController>();
-        // views 是私有序列化数组，用 SerializedObject 直接写引用与数值
-        var serialized = new SerializedObject(controller);
-        var views = serialized.FindProperty("views");
-        views.arraySize = 0;
-        foreach (var camera in cameras)
-        {
-            var target = camera.targetTexture;
-            if (target == null) continue;                       // 只处理离屏渲染相机
-            var image = images.FirstOrDefault(candidate => candidate.texture == target);
-            if (image == null) continue;                        // 该纹理没有 UI 在显示，跳过
-            bool section = target.name.Contains("剖");          // 剖视图按名字识别
-            // 剖视图上限 640（显示面积小，够用），演示图上限 1280；高度统一按 16:9 折算
-            int width = section ? 640 : 1280;
-            target.width = width;
-            target.height = width * 9 / 16;
-            EditorUtility.SetDirty(target);
-            int index = views.arraySize++;
-            var view = views.GetArrayElementAtIndex(index);
-            view.FindPropertyRelative("camera").objectReferenceValue = camera;
-            view.FindPropertyRelative("image").objectReferenceValue = image;
-            view.FindPropertyRelative("maximumWidth").intValue = width;
-            // 下限：剖视图 256 / 演示图 320——低于此值文字会明显糊掉
-            view.FindPropertyRelative("minimumWidth").intValue = section ? 256 : 320;
-            report.changes.Add($"{target.name}：上限 {width}×{width * 9 / 16}，按 UI 面积动态分配，隐藏时暂停相机。");
-        }
-        // 必须恰好两套视图：多于两套说明场景结构变了（本工具的假设不再成立），少于两套则功能缺失
-        if (views.arraySize != 2) throw new InvalidOperationException("应找到两套渲染视图。");
-        serialized.ApplyModifiedPropertiesWithoutUndo();
+        ConfigureViews(viewPairs, report);
 
-        // ── 第 7 步：保存一切改动并落盘报告 ──
         EditorSceneManager.MarkSceneDirty(scene);
-        AssetDatabase.SaveAssets();
-        EditorSceneManager.SaveScene(scene);
+        if (!EditorSceneManager.SaveScene(scene))
+            throw new InvalidOperationException($"无法保存当前场景：{scene.path}");
         report.passed = true;
+        Directory.CreateDirectory("Builds");
         File.WriteAllText("Builds/AssetOptimization-report.json", JsonUtility.ToJson(report, true));
-        Debug.Log("[资源优化] 完成，报告 Builds/AssetOptimization-report.json");
+        Debug.Log($"[资源优化] {scene.path} 完成，报告 Builds/AssetOptimization-report.json");
     }
 
-    /// <summary>
-    /// 只校验不修改的入口：检查场景与预制体的字体材质是否符合子集化要求。
-    /// 用于 CI 或执行前的预检（不产生任何改动）。
-    /// </summary>
+    private static Scene GetActiveScene(bool requireSavedChanges)
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode)
+            throw new InvalidOperationException("请先退出播放模式。");
+        var scene = SceneManager.GetActiveScene();
+        if (!scene.IsValid() || !scene.isLoaded || string.IsNullOrEmpty(scene.path) ||
+            EditorSceneManager.IsPreviewScene(scene) || PrefabStageUtility.GetCurrentPrefabStage() != null)
+            throw new InvalidOperationException("请先打开并保存要优化的场景，退出预制体编辑模式。");
+        if (requireSavedChanges && scene.isDirty)
+            throw new InvalidOperationException("请先保存当前场景，再执行资源优化。");
+        return scene;
+    }
+
+    /// <summary>校验当前场景和它引用的程序内容预制体，不切换场景。</summary>
     public static void ValidateCurrentConfiguration()
     {
-        var scene = EditorSceneManager.OpenScene(ScenePath);
+        var scene = GetActiveScene(requireSavedChanges: false);
+        CollectViewPairs(scene);
         ValidateMaterials(scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<TMP_Text>(true)));
-        ValidatePrefabMaterials();
-        Debug.Log("[资源优化] 场景和预制体字体材质验证通过。");
+        if (AssetDatabase.GetDependencies(scene.path).Contains(ProgramPrefabPath))
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ProgramPrefabPath);
+            if (prefab != null) ValidateMaterials(prefab.GetComponentsInChildren<TMP_Text>(true));
+        }
+        Debug.Log($"[资源优化] {scene.path} 配置验证通过。");
     }
 
-    /// <summary>校验程序内容.prefab 内的文字材质（逻辑同 ValidateMaterials）</summary>
-    private static void ValidatePrefabMaterials()
+    private static SortedSet<char> CollectCharacters(GameObject[] sceneRoots, GameObject programPrefab)
     {
-        var root = PrefabUtility.LoadPrefabContents("Assets/_Project/Prefabs/UI/程序内容.prefab");
-        try { ValidateMaterials(root.GetComponentsInChildren<TMP_Text>(true)); }
-        finally { PrefabUtility.UnloadPrefabContents(root); }
+        var corpus = new SortedSet<char>();
+        void Add(char c)
+        {
+            if (!char.IsControl(c) && !char.IsSurrogate(c) && char.GetUnicodeCategory(c) != UnicodeCategory.Format)
+                corpus.Add(c);
+        }
+
+        for (int i = 32; i <= 126; i++) Add((char)i);
+        IEnumerable<GameObject> roots = programPrefab != null ? sceneRoots.Append(programPrefab) : sceneRoots;
+        foreach (var root in roots)
+        {
+            foreach (var text in root.GetComponentsInChildren<TMP_Text>(true))
+                foreach (char c in text.text ?? "") Add(c);
+            foreach (var button in root.GetComponentsInChildren<CodeButtonPrefab>(true))
+                foreach (char c in button.buttonCodeText ?? "") Add(c);
+        }
+
+        // 场景之间共用子集资产。加入已有字形，当前场景新增字符时不会从共享字体删掉旧字符。
+        foreach (string path in new[] { SourceSubsetPath, NotoSubsetPath, SymbolSubsetPath })
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(path);
+            if (existing == null) continue;
+            foreach (var character in existing.characterTable)
+                if (character.unicode <= char.MaxValue) Add((char)character.unicode);
+        }
+        return corpus;
+    }
+
+    private static bool IsManagedFont(TMP_FontAsset font)
+    {
+        if (font == null) return false;
+        string path = AssetDatabase.GetAssetPath(font);
+        return path == SourceFontPath || path == NotoFontPath || path == SourceSubsetPath || path == NotoSubsetPath;
+    }
+
+    private static Dictionary<TMP_FontAsset, TMP_FontAsset> UpdateSharedFontSubsets(SortedSet<char> corpus, Report report)
+    {
+        var oldSource = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(SourceFontPath);
+        var oldNoto = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(NotoFontPath);
+        if (oldSource == null || oldNoto == null)
+            throw new InvalidOperationException("缺少生成共享字集所需的思源或 Noto 原字库。");
+
+        string characters = new string(corpus.ToArray());
+        TMP_FontAsset source = null, noto = null, symbols = null;
+        try
+        {
+            // 先在内存里生成、检查完整的回退链，避免缺字时只更新了部分共享字体。
+            source = CreateSourceSubset(oldSource, characters);
+            noto = RepackStaticSubset(oldNoto, corpus);
+            if (source.fallbackFontAssetTable == null) source.fallbackFontAssetTable = new List<TMP_FontAsset>();
+            if (noto.fallbackFontAssetTable == null) noto.fallbackFontAssetTable = new List<TMP_FontAsset>();
+            bool needsSymbols = !source.HasCharacters(characters, out uint[] missingSource, false, false);
+            if (needsSymbols)
+                symbols = CreateSymbolSubset(new string(missingSource.Select(c => (char)c).ToArray()));
+
+            bool needsSourceFallback = !noto.HasCharacters(characters, out uint[] missingNoto, false, false);
+            if (needsSourceFallback && missingNoto.Any(c => !source.HasCharacter((int)c) &&
+                (symbols == null || !symbols.HasCharacter((int)c))))
+                throw new InvalidOperationException("两套字体及符号图集无法覆盖全部字符。");
+
+            if (!AssetDatabase.IsValidFolder(FontDirectory))
+                AssetDatabase.CreateFolder("Assets/_Project/Art/Fonts", "Optimized");
+            if (symbols != null) source.fallbackFontAssetTable.Add(SaveFont(symbols, SymbolSubsetPath));
+            source = SaveFont(source, SourceSubsetPath);
+            if (needsSourceFallback && !noto.fallbackFontAssetTable.Contains(source)) noto.fallbackFontAssetTable.Add(source);
+            noto = SaveFont(noto, NotoSubsetPath);
+            report.changes.Add($"共享静态字集 {corpus.Count} 字符：Noto {noto.atlasWidth}×{noto.atlasHeight}，Source Han {source.atlasWidth}×{source.atlasHeight}。");
+            return new Dictionary<TMP_FontAsset, TMP_FontAsset>
+            {
+                { oldSource, source }, { oldNoto, noto }, { source, source }, { noto, noto }
+            };
+        }
+        finally
+        {
+            DestroyTemporaryFont(source);
+            DestroyTemporaryFont(noto);
+            DestroyTemporaryFont(symbols);
+        }
+    }
+
+    private static void DestroyTemporaryFont(TMP_FontAsset font)
+    {
+        if (font != null && !AssetDatabase.Contains(font))
+            UnityEngine.Object.DestroyImmediate(font);
+    }
+
+    private static List<(Camera camera, RawImage image, Canvas canvas)> CollectViewPairs(Scene scene)
+    {
+        var roots = scene.GetRootGameObjects();
+        var images = roots.SelectMany(root => root.GetComponentsInChildren<RawImage>(true))
+            .Where(image => image.texture is RenderTexture).ToLookup(image => image.texture);
+        var cameras = roots.SelectMany(root => root.GetComponentsInChildren<Camera>(true))
+            .Where(camera => camera.targetTexture != null && images.Contains(camera.targetTexture));
+        var pairs = new List<(Camera camera, RawImage image, Canvas canvas)>();
+        foreach (var group in cameras.GroupBy(camera => camera.targetTexture))
+        {
+            var displays = images[group.Key];
+            if (group.Count() != 1 || displays.Count() != 1)
+                throw new InvalidOperationException($"{group.Key.name} 对应多台相机或多个 RawImage，无法安全地绑定自适应视图。");
+            var image = displays.Single();
+            var canvas = image.GetComponentsInParent<Canvas>(true).LastOrDefault();
+            if (canvas == null) throw new InvalidOperationException($"{image.name} 缺少上级 Canvas。");
+            pairs.Add((group.Single(), image, canvas));
+        }
+        return pairs;
+    }
+
+    private static void ConfigureViews(List<(Camera camera, RawImage image, Canvas canvas)> pairs, Report report)
+    {
+        if (pairs.Count == 0) report.changes.Add("当前场景没有相机与 RawImage 配对的渲染视图。");
+        foreach (var group in pairs.GroupBy(pair => pair.canvas))
+        {
+            var controller = group.Key.GetComponent<AdaptiveRenderTextureController>();
+            if (controller == null) controller = group.Key.gameObject.AddComponent<AdaptiveRenderTextureController>();
+            using (var serialized = new SerializedObject(controller))
+            {
+                var views = serialized.FindProperty("views");
+                views.arraySize = 0;
+                foreach (var pair in group)
+                {
+                    var target = pair.camera.targetTexture;
+                    bool section = target.name.Contains("剖");
+                    int width = section ? 640 : 1280;
+                    int height = Mathf.Max(1, Mathf.RoundToInt(target.height * (width / (float)target.width)));
+                    if (target.width != width || target.height != height)
+                    {
+                        target.width = width;
+                        target.height = height;
+                        EditorUtility.SetDirty(target);
+                        AssetDatabase.SaveAssetIfDirty(target);
+                    }
+
+                    int index = views.arraySize++;
+                    var view = views.GetArrayElementAtIndex(index);
+                    view.FindPropertyRelative("camera").objectReferenceValue = pair.camera;
+                    view.FindPropertyRelative("image").objectReferenceValue = pair.image;
+                    view.FindPropertyRelative("maximumWidth").intValue = width;
+                    view.FindPropertyRelative("minimumWidth").intValue = section ? 256 : 320;
+                    report.changes.Add($"{target.name}：上限 {width}×{height}，按 UI 面积调整，隐藏时暂停相机。");
+                }
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+            }
+            PrefabUtility.RecordPrefabInstancePropertyModifications(controller);
+        }
     }
 
     /// <summary>
@@ -265,10 +336,8 @@ public static class WebGLAssetOptimization
     {
         foreach (var text in texts)
         {
-            if (text.font == null) continue;
-            string path = AssetDatabase.GetAssetPath(text.font);
             // 只关心本项目两套字体（及已生成的子集字体），其他来源的字体不在优化范围内
-            if (path != SourceFontPath && path != NotoFontPath && !path.StartsWith(FontDirectory + "/", StringComparison.Ordinal)) continue;
+            if (!IsManagedFont(text.font)) continue;
             if (text.fontSharedMaterial != null && text.fontSharedMaterial != text.font.material)
                 throw new InvalidOperationException($"{text.name} 使用自定义字体材质，需先单独迁移该材质。字集资源尚未修改。");
         }
@@ -303,6 +372,7 @@ public static class WebGLAssetOptimization
         // 当前场景均使用字体默认材质，保留字体本身的描边、字重与 SDF 参数。
         if (text.fontSharedMaterial != null && text.fontSharedMaterial != text.font.material)
             throw new InvalidOperationException($"{text.name} 使用自定义字体材质，需先单独迁移该材质。");
+        if (text.font == replacement && text.fontSharedMaterial == replacement.material) return false;
         Undo.RecordObject(text, "Optimize font atlas");
         text.font = replacement;
         text.fontSharedMaterial = replacement.material;
@@ -317,13 +387,16 @@ public static class WebGLAssetOptimization
     /// </summary>
     private static void SetWebGLSize(string path, int size, Report report)
     {
-        var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+        if (!(AssetImporter.GetAtPath(path) is TextureImporter importer)) return;
         var platform = importer.GetPlatformTextureSettings("WebGL");
-        platform.name = "WebGL";
-        platform.overridden = true;          // 开启 WebGL 平台覆盖（否则用默认导入设置）
-        platform.maxTextureSize = size;     // 超过此尺寸的贴图在构建时被降采样
-        importer.SetPlatformTextureSettings(platform);
-        importer.SaveAndReimport();          // 立即按新设置重新导入
+        if (!platform.overridden || platform.maxTextureSize != size)
+        {
+            platform.name = "WebGL";
+            platform.overridden = true;
+            platform.maxTextureSize = size;
+            importer.SetPlatformTextureSettings(platform);
+            importer.SaveAndReimport();
+        }
         report.changes.Add(path + "：WebGL 最大尺寸 " + size);
     }
 
@@ -336,7 +409,6 @@ public static class WebGLAssetOptimization
     /// </summary>
     private static TMP_FontAsset CreateSourceSubset(TMP_FontAsset original, string characters)
     {
-        string path = FontDirectory + "/SourceHan-Teaching.asset";
         var font = AssetDatabase.LoadAssetAtPath<Font>("Assets/_Project/Art/Fonts/SourceHanSansCN-Regular.otf");
         // 加载字体源文件（尺寸沿用原 SDF 资产的采样点距，保持视觉一致）
         if (FontEngine.LoadFontFace(font, (int)original.faceInfo.pointSize) != FontEngineError.Success)
@@ -364,7 +436,7 @@ public static class WebGLAssetOptimization
             subset.atlasPopulationMode = AtlasPopulationMode.Static;
             subset.material.mainTexture = subset.atlasTextures[0];
             SetMaterialSize(subset.material, size);   // SDF 材质需要知道纹理实际宽高
-            return SaveFont(subset, path);
+            return subset;
         }
         throw new InvalidOperationException("字体字集生成失败。");
     }
@@ -375,16 +447,18 @@ public static class WebGLAssetOptimization
     /// </summary>
     private static TMP_FontAsset CreateSymbolSubset(string characters)
     {
-        string path = FontDirectory + "/Teaching-Symbols.asset";
         var original = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset");
         var font = AssetDatabase.LoadAssetAtPath<Font>("Assets/TextMesh Pro/Fonts/LiberationSans.ttf");
         var subset = TMP_FontAsset.CreateFontAsset(font, (int)original.faceInfo.pointSize, original.atlasPadding,
             original.atlasRenderMode, 256, 256, AtlasPopulationMode.Dynamic, false);
         if (!subset.TryAddCharacters(characters, out string missing, true))
+        {
+            DestroyTemporaryFont(subset);
             throw new InvalidOperationException("数学符号字体缺少字符：" + missing);
+        }
         subset.name = "Teaching-Symbols";
         subset.atlasPopulationMode = AtlasPopulationMode.Static;
-        return SaveFont(subset, path);
+        return subset;
     }
 
     /// <summary>装箱矩形：一个待搬运的字形（含 padding 后的占位区域与落位坐标）</summary>
@@ -414,7 +488,6 @@ public static class WebGLAssetOptimization
     /// </summary>
     private static TMP_FontAsset RepackStaticSubset(TMP_FontAsset original, SortedSet<char> characters)
     {
-        string path = FontDirectory + "/Noto-Teaching.asset";
         original.ReadFontAssetDefinition();   // 确保字符表/字形表从序列化数据刷新到内存
         // 筛选语料用到的字符（跳过超出 char 范围的条目）
         var selected = original.characterTable.Where(character => character.unicode <= char.MaxValue && characters.Contains((char)character.unicode)).ToArray();
@@ -485,7 +558,7 @@ public static class WebGLAssetOptimization
         serialized.ApplyModifiedPropertiesWithoutUndo();
         subset.atlasPopulationMode = AtlasPopulationMode.Static;
         subset.ReadFontAssetDefinition();   // 按新字形表重建内部查找结构，供运行时使用
-        return SaveFont(subset, path);
+        return subset;
     }
 
     /// <summary>
@@ -548,9 +621,7 @@ public static class WebGLAssetOptimization
     /// <summary>
     /// 把生成的子集字体保存为资产——分两种情况：
     ///   * 首次生成：CreateAsset 直接落盘
-    ///   * 再次生成（工具重复执行）：必须保留原主资源的 GUID——场景和 Prefab 引用的是 GUID，
-    ///     直接 CreateAsset 覆盖会换 GUID 导致引用全部丢失。
-    ///     因此用 CopySerialized 把新数据"灌进"旧对象，再销毁临时对象及其子资产。
+    ///   * 再次生成：用 CopySerialized 更新字体主资产和默认材质，保留其他场景使用的引用。
     ///     注意 TMP_FontAsset 的 OnDestroy 会连带销毁其材质和图集，
     ///     所以移交前先把临时对象的引用置空，避免把刚灌进去的资源一并销毁。
     /// 最后把材质与图集挂为主资产的子对象（AddObjectToAsset），保证打包时一起进包。
@@ -561,21 +632,31 @@ public static class WebGLAssetOptimization
         if (existing == null) AssetDatabase.CreateAsset(font, path);
         else
         {
-            // 保留主资源 GUID，使场景和预制体在字集更新后继续引用同一个字体。
-            var oldSubAssets = AssetDatabase.LoadAllAssetsAtPath(path).Where(asset => asset != existing).ToArray();
+            var oldAtlases = existing.atlasTextures.Where(texture => texture != null &&
+                AssetDatabase.GetAssetPath(texture) == path).Distinct().ToArray();
+            var existingMaterial = existing.material;
+            if (existingMaterial != null && AssetDatabase.GetAssetPath(existingMaterial) == path)
+            {
+                // TMP_Text 也会直接引用默认材质的子资产。保留材质本身，只同步参数和图集引用。
+                var generatedMaterial = font.material;
+                EditorUtility.CopySerialized(generatedMaterial, existingMaterial);
+                font.material = existingMaterial;
+                EditorUtility.SetDirty(existingMaterial);
+                UnityEngine.Object.DestroyImmediate(generatedMaterial);
+            }
             EditorUtility.CopySerialized(font, existing);
             // TMP 的 OnDestroy 会销毁其材质和图集，移交后先解除临时对象的资源引用。
             font.material = null;
             font.atlasTextures = Array.Empty<Texture2D>();
             UnityEngine.Object.DestroyImmediate(font);
             font = existing;
-            foreach (var asset in oldSubAssets) UnityEngine.Object.DestroyImmediate(asset, true);   // 清掉旧子资产（旧材质/旧图集）
+            foreach (var texture in oldAtlases) UnityEngine.Object.DestroyImmediate(texture, true);
         }
         font.material.name = font.name + " Material";
-        AssetDatabase.AddObjectToAsset(font.material, font);
+        if (!AssetDatabase.Contains(font.material)) AssetDatabase.AddObjectToAsset(font.material, font);
         foreach (var texture in font.atlasTextures) AssetDatabase.AddObjectToAsset(texture, font);
         EditorUtility.SetDirty(font);
-        AssetDatabase.SaveAssets();
+        AssetDatabase.SaveAssetIfDirty(font);
         font.ReadFontAssetDefinition();   // 重建内部查找结构，确保保存后的资产立即可用
         return font;
     }
